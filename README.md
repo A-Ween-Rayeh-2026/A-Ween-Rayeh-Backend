@@ -2,30 +2,46 @@
 
 FastAPI and PostgreSQL API for road and checkpoint conditions in Palestine.
 
-## Install
+## Run with Docker
 
-Requires Python 3.13, Docker Desktop and uv (`python -m pip install uv`).
+For using the API without changing it. Requires only Docker Desktop.
+
+Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD` in it. Then run:
 
 ```bash
-cp .env.example .env
-python -m uv sync
-docker compose up -d --wait
-source .venv/Scripts/activate
-alembic upgrade head
+docker compose up -d --build --wait
 ```
 
-The other commands in this file need the virtual environment active. In PowerShell, activate it with
-`.venv\Scripts\Activate.ps1`; on macOS or Linux, with `source .venv/bin/activate`.
-
-Set your own `POSTGRES_PASSWORD` in `.env` before starting the database for the first time.
-
-## Run
+This starts the database, applies the migrations, adds the starting cities and checkpoints, and starts the
+API at http://localhost:8000/api/v1. Its interactive documentation is at http://localhost:8000/docs. Run the
+same command after every `git pull`.
 
 ```bash
+docker compose logs api
+docker compose down
+```
+
+`down` stops everything and keeps the data. `down -v` also deletes the data.
+
+## Develop
+
+For changing the code. Requires Python 3.13, Docker Desktop and uv (`python -m pip install uv`). Create
+`.env` as above, then:
+
+```bash
+python -m uv sync
+source .venv/Scripts/activate
+docker compose up -d --wait db
+alembic upgrade head
+python -m app.seed
 fastapi dev app/main.py
 ```
 
-The API is at http://localhost:8000/api/v1 and its interactive documentation at http://localhost:8000/docs.
+In PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`; on macOS or Linux, with
+`source .venv/bin/activate`. Every command below needs it active.
+
+Only the database runs in Docker here, and the API reloads when a file changes. If the Docker API is
+running, stop it first with `docker compose stop api`, because both use port 8000.
 
 ## Test and lint
 
@@ -46,6 +62,14 @@ Import new models in `app/models/__init__.py`, then generate a migration, read i
 alembic revision --autogenerate -m "add cities"
 alembic upgrade head
 ```
+
+## Starting data
+
+`python -m app.seed` adds the cities and checkpoints in `app/seed/data/`. It skips any slug that already
+exists, so it is safe to repeat and never overwrites an edit.
+
+Positions come from OpenStreetMap, © OpenStreetMap contributors, under the
+[ODbL](https://www.openstreetmap.org/copyright). The app must show this credit.
 
 ## Postman
 

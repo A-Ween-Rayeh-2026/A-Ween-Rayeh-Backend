@@ -1,0 +1,9 @@
+# Ignore everything, then allow only what the image needs. This keeps .env and
+# Telegram sessions out of it.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!migrations
+!app
+**/__pycache__
