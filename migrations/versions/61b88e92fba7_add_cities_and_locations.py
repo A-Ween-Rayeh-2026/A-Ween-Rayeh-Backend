@@ -1,8 +1,8 @@
 """add cities and locations
 
-Revision ID: 9fe1d02e4d96
+Revision ID: 61b88e92fba7
 Revises:
-Create Date: 2026-12-16 11:18:25.542265
+Create Date: 2026-12-16 11:46:51.429369
 
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "9fe1d02e4d96"
+revision: str = "61b88e92fba7"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
@@ -55,19 +55,32 @@ def upgrade() -> None:
         sa.Column("name_ar", sa.String(length=100), nullable=False),
         sa.Column("name_en", sa.String(length=100), nullable=False),
         sa.Column("is_active", sa.Boolean(), server_default=sa.text("true"), nullable=False),
-        sa.Column("start_name_ar", sa.String(length=100), nullable=True),
-        sa.Column("start_name_en", sa.String(length=100), nullable=True),
-        sa.Column("end_name_ar", sa.String(length=100), nullable=True),
-        sa.Column("end_name_en", sa.String(length=100), nullable=True),
+        sa.Column("start_city_id", sa.Integer(), nullable=True),
+        sa.Column("end_city_id", sa.Integer(), nullable=True),
         sa.Column("latitude", sa.Double(), nullable=False),
         sa.Column("longitude", sa.Double(), nullable=False),
         sa.CheckConstraint(
-            "num_nonnulls(start_name_ar, start_name_en, end_name_ar, end_name_en) = CASE type WHEN 'road' THEN 4 ELSE 0 END",
+            "num_nonnulls(start_city_id, end_city_id) = CASE type WHEN 'road' THEN 2 ELSE 0 END",
             name=op.f("ck_locations_road_ends"),
         ),
         sa.CheckConstraint("latitude BETWEEN -90 AND 90", name=op.f("ck_locations_latitude_range")),
         sa.CheckConstraint(
             "longitude BETWEEN -180 AND 180", name=op.f("ck_locations_longitude_range")
+        ),
+        sa.CheckConstraint(
+            "start_city_id <> end_city_id", name=op.f("ck_locations_different_road_ends")
+        ),
+        sa.ForeignKeyConstraint(
+            ["end_city_id"],
+            ["cities.id"],
+            name=op.f("fk_locations_end_city_id_cities"),
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["start_city_id"],
+            ["cities.id"],
+            name=op.f("fk_locations_start_city_id_cities"),
+            ondelete="RESTRICT",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_locations")),
         sa.UniqueConstraint("slug", name=op.f("uq_locations_slug")),

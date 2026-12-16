@@ -29,10 +29,10 @@ class Location(CoordinatesMixin, Base):
     __table_args__ = (
         *coordinate_checks(),
         CheckConstraint(
-            "num_nonnulls(start_name_ar, start_name_en, end_name_ar, end_name_en)"
-            " = CASE type WHEN 'road' THEN 4 ELSE 0 END",
+            "num_nonnulls(start_city_id, end_city_id) = CASE type WHEN 'road' THEN 2 ELSE 0 END",
             name="road_ends",
         ),
+        CheckConstraint("start_city_id <> end_city_id", name="different_road_ends"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -52,12 +52,12 @@ class Location(CoordinatesMixin, Base):
     name_en: Mapped[str] = mapped_column(String(100))
     is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
 
-    # Roads only: the two ends name the directions, as in "towards Nablus".
+    # Roads only: the cities at the two ends name the directions, as in "towards Nablus".
     # Checkpoints leave these empty, because their directions are always entering and leaving.
-    start_name_ar: Mapped[str | None] = mapped_column(String(100))
-    start_name_en: Mapped[str | None] = mapped_column(String(100))
-    end_name_ar: Mapped[str | None] = mapped_column(String(100))
-    end_name_en: Mapped[str | None] = mapped_column(String(100))
+    start_city_id: Mapped[int | None] = mapped_column(ForeignKey("cities.id", ondelete="RESTRICT"))
+    end_city_id: Mapped[int | None] = mapped_column(ForeignKey("cities.id", ondelete="RESTRICT"))
 
-    # Async sessions cannot lazy load, so queries must ask for cities explicitly.
+    # Async sessions cannot lazy load, so queries must ask for related cities explicitly.
     cities: Mapped[list[City]] = relationship(secondary=location_cities, lazy="raise")
+    start_city: Mapped[City | None] = relationship(foreign_keys=[start_city_id], lazy="raise")
+    end_city: Mapped[City | None] = relationship(foreign_keys=[end_city_id], lazy="raise")
