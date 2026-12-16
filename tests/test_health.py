@@ -25,10 +25,7 @@ async def test_health_is_503_when_database_is_unreachable(client: AsyncClient) -
             yield session
 
     app.dependency_overrides[get_session] = get_unreachable_session
-    try:
-        response = await client.get("/health")
-    finally:
-        app.dependency_overrides.clear()
-        await unreachable_engine.dispose()
+    response = await client.get("/health")
+    await unreachable_engine.dispose()
 
     assert response.status_code == 503
