@@ -157,6 +157,7 @@ developers. `fields` is empty except for validation errors.
 | Status | `code` | When |
 |---|---|---|
 | 404 | `not_found` | No such city, checkpoint, road or URL |
+| 405 | `method_not_allowed` | The URL exists but not for this method |
 | 422 | `validation_error` | A parameter is invalid |
 | 500 | `internal_error` | Unexpected server error |
 | 503 | `service_unavailable` | The database is unreachable |
