@@ -9,7 +9,260 @@
       "item": [
         {
           "name": "Get health",
-          "request": { "method": "GET", "url": "{{base_url}}/health" }
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cities",
+      "item": [
+        {
+          "name": "List cities",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/cities?search=nab&limit=50&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cities"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "nab"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get city",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/cities/nablus",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cities",
+                "nablus"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Checkpoints",
+      "item": [
+        {
+          "name": "List checkpoints",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/checkpoints?limit=500",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "500"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Compare two cities",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/checkpoints?city=nablus&city=ramallah",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints"
+              ],
+              "query": [
+                {
+                  "key": "city",
+                  "value": "nablus"
+                },
+                {
+                  "key": "city",
+                  "value": "ramallah"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Pinned checkpoints",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/checkpoints?slug=huwara&slug=qalandia",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints"
+              ],
+              "query": [
+                {
+                  "key": "slug",
+                  "value": "huwara"
+                },
+                {
+                  "key": "slug",
+                  "value": "qalandia"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search checkpoints",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/checkpoints?search=حوارة",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "حوارة"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Nearby checkpoints",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/checkpoints?lat=32.178&lng=35.273&radius_m=1500",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "32.178"
+                },
+                {
+                  "key": "lng",
+                  "value": "35.273"
+                },
+                {
+                  "key": "radius_m",
+                  "value": "1500"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get checkpoint",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/checkpoints/huwara",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints",
+                "huwara"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get missing checkpoint (404)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/checkpoints/missing",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints",
+                "missing"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Roads",
+      "item": [
+        {
+          "name": "List roads",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/roads?limit=50",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "roads"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get road",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/roads/nablus-ramallah",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "roads",
+                "nablus-ramallah"
+              ]
+            }
+          }
         }
       ]
     }

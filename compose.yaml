@@ -23,6 +23,7 @@ services:
       # Inside Docker the database is reached by service name, not through the published port.
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
+      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
+    # Addresses whose pages may call the API from a browser.
+    cors_origins: list[str] = ["http://localhost:3000"]
 
     @property
     def database_url(self) -> URL:

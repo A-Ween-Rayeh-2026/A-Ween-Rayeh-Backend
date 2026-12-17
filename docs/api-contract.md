@@ -1,7 +1,7 @@
 # API contract: cities, checkpoints and roads
 
-Draft for agreement between frontend and backend. These endpoints are not live yet. Names, positions
-and statuses in the examples are sample data.
+Draft for agreement between frontend and backend. The endpoints work as described, and can still change
+until we agree. Names, positions and statuses in the examples are sample data.
 
 Base URL in development: `http://localhost:8000/api/v1`
 
@@ -79,7 +79,7 @@ the whole map in one request.
   `null` if there has never been one.
 - `is_verified` is `false` when the status relies on reports no admin has reviewed, and `null` when the
   condition is `unknown`.
-- `distance_meters` is the distance from the position sent in `lat` and `lng` to this checkpoint. It is
+- `distance_meters` is the distance, in whole meters, from the position sent in `lat` and `lng` to this checkpoint. It is
   `null` when the request has no position.
 
 Until the status feature is built, every condition is `unknown`, with `null` for the other two values.
@@ -154,6 +154,10 @@ Every error has the same shape:
 `code` never changes, so the frontend uses it to show a translated message. `message` is English, for
 developers. `fields` is empty except for validation errors.
 
+If `lat` is sent without `lng`, or the reverse, the field error has the code `incomplete_position`.
+
+The browser may report a 500 as a CORS error. Check the server log before looking for a CORS problem.
+
 | Status | `code` | When |
 |---|---|---|
 | 404 | `not_found` | No such city, checkpoint, road or URL |
@@ -167,5 +171,5 @@ developers. `fields` is empty except for validation errors.
 1. Two statuses each: `entering` and `leaving` for a checkpoint, a two-item `directions` list for a road.
 2. `slug` as the only identifier.
 3. `limit` and `offset` for pages.
-4. Which address the frontend runs on in development, so the backend allows its requests (CORS). Is it
-   `http://localhost:3000`?
+4. The frontend runs on `http://localhost:3000` in development. The backend accepts browser requests only
+   from there (CORS). For another address, change `CORS_ORIGINS` in `.env`.
