@@ -1,0 +1,13 @@
+[
+  {"slug": "jenin", "name_ar": "جنين", "name_en": "Jenin", "latitude": 32.46131, "longitude": 35.30023, "osm_element": "relation/19807826"},
+  {"slug": "tubas", "name_ar": "طوباس", "name_en": "Tubas", "latitude": 32.32106, "longitude": 35.36891, "osm_element": "node/332784789"},
+  {"slug": "tulkarm", "name_ar": "طولكرم", "name_en": "Tulkarm", "latitude": 32.31115, "longitude": 35.02755, "osm_element": "node/2418943009"},
+  {"slug": "nablus", "name_ar": "نابلس", "name_en": "Nablus", "latitude": 32.22053, "longitude": 35.25682, "osm_element": "node/293546203"},
+  {"slug": "qalqilya", "name_ar": "قلقيلية", "name_en": "Qalqilya", "latitude": 32.18813, "longitude": 34.96792, "osm_element": "node/1567046521"},
+  {"slug": "salfit", "name_ar": "سلفيت", "name_en": "Salfit", "latitude": 32.08516, "longitude": 35.18154, "osm_element": "node/256724756"},
+  {"slug": "ramallah", "name_ar": "رام الله", "name_en": "Ramallah", "latitude": 31.90305, "longitude": 35.19523, "osm_element": "node/246843686"},
+  {"slug": "jericho", "name_ar": "أريحا", "name_en": "Jericho", "latitude": 31.85605, "longitude": 35.45982, "osm_element": "node/432335269"},
+  {"slug": "jerusalem", "name_ar": "القدس", "name_en": "Jerusalem", "latitude": 31.77885, "longitude": 35.22579, "osm_element": "node/29090735"},
+  {"slug": "bethlehem", "name_ar": "بيت لحم", "name_en": "Bethlehem", "latitude": 31.70717, "longitude": 35.20291, "osm_element": "relation/6759715"},
+  {"slug": "hebron", "name_ar": "الخليل", "name_en": "Hebron", "latitude": 31.52892, "longitude": 35.09456, "osm_element": "node/299937114"}
+]
