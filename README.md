@@ -71,6 +71,18 @@ exists, so it is safe to repeat and never overwrites an edit.
 Positions come from OpenStreetMap, © OpenStreetMap contributors, under the
 [ODbL](https://www.openstreetmap.org/copyright). The app must show this credit.
 
+## Admin accounts
+
+Admins cannot sign up through the API. Create the first one with the command below; it asks for the
+password, which needs at least 12 characters.
+
+```bash
+docker compose exec api python -m app.create_admin admin@example.com
+```
+
+When developing without the Docker API, run `python -m app.create_admin admin@example.com` instead.
+In production, set `SESSION_COOKIE_SECURE=true` so the sign-in cookie is only sent over HTTPS.
+
 ## Postman
 
 Import both files in `postman/` and select the `A Ween Rayeh - local` environment.

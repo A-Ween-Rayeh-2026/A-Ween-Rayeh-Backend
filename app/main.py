@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.error_handlers import register_error_handlers
-from app.routers import checkpoints, cities, health, roads
+from app.routers import checkpoints, cities, health, roads, sessions
 from app.schemas.error import ErrorResponse
 
 API_PREFIX = "/api/v1"
@@ -21,5 +21,5 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-for module in (health, cities, checkpoints, roads):
+for module in (health, cities, checkpoints, roads, sessions):
     app.include_router(module.router, prefix=API_PREFIX)

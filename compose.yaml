@@ -24,6 +24,7 @@ services:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
