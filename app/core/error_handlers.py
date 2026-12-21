@@ -21,7 +21,8 @@ def register_error_handlers(app: FastAPI) -> None:
 
 
 async def _handle_app_error(request: Request, error: AppError) -> JSONResponse:
-    return _build_response(error.status, ErrorDetail(code=error.code, message=error.message))
+    detail = ErrorDetail(code=error.code, message=error.message)
+    return _build_response(error.status, detail, error.headers)
 
 
 async def _handle_http_exception(request: Request, error: HTTPException) -> JSONResponse:

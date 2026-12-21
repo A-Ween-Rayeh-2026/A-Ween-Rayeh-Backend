@@ -2,7 +2,8 @@
 
 from typing import Any
 
-from app.models import City, Location, LocationType
+from app.core.security import hash_password
+from app.models import Admin, City, Location, LocationType
 
 
 def build_city(slug: str = "nablus", **overrides: Any) -> City:
@@ -30,3 +31,11 @@ def build_road(start: City, end: City, slug: str = "nablus-ramallah", **override
         "end_city": end,
     }
     return build_checkpoint([start, end], slug, **(fields | overrides))
+
+
+ADMIN_PASSWORD = "correct horse battery"
+
+
+def build_admin(email: str = "admin@example.com", **overrides: Any) -> Admin:
+    fields = {"password_hash": hash_password(ADMIN_PASSWORD)}
+    return Admin(email=email, **(fields | overrides))
