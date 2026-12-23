@@ -1,8 +1,8 @@
 """Checks shared by every endpoint that needs a signed-in admin."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import Depends, Request
+from fastapi import Depends, Query, Request
 from fastapi.security import APIKeyCookie
 
 from app.core.config import settings
@@ -11,6 +11,7 @@ from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.rate_limit import FailureLimiter
 from app.models import AdminSession
 from app.repositories.admin_repository import AdminRepository, AdminSessionRepository
+from app.schemas.error import ErrorResponse
 from app.services.auth_service import AuthService, SignInLimits
 
 SESSION_COOKIE = "admin_session"
@@ -53,3 +54,27 @@ async def get_current_session(token: SessionToken, auth: AuthServiceDep) -> Admi
 
 
 CurrentSession = Annotated[AdminSession, Depends(get_current_session)]
+
+
+# For endpoints that change data. The origin check runs first, so a foreign site gets 403.
+ADMIN_ONLY = [Depends(require_trusted_origin), Depends(get_current_session)]
+ADMIN_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {"model": ErrorResponse},
+    403: {"model": ErrorResponse},
+}
+
+
+async def allow_inactive(
+    token: SessionToken,
+    auth: AuthServiceDep,
+    include_inactive: Annotated[
+        bool, Query(description="Also return inactive items. Needs a signed-in admin")
+    ] = False,
+) -> bool:
+    """Inactive items are hidden from the public, so asking for them needs a signed-in admin."""
+    if include_inactive:
+        await get_current_session(token, auth)
+    return include_inactive
+
+
+IncludeInactive = Annotated[bool, Depends(allow_inactive)]

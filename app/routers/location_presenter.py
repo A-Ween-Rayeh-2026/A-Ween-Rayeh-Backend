@@ -48,6 +48,7 @@ def _present_common_fields(location: Location, distance_meters: float | None) ->
         "latitude": location.latitude,
         "longitude": location.longitude,
         "cities": [_present_city(city) for city in cities],
+        "is_active": location.is_active,
         "distance_meters": None if distance_meters is None else round(distance_meters),
     }
 

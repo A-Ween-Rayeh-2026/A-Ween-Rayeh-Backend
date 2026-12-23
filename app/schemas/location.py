@@ -1,12 +1,13 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.models import LocationType
 from app.schemas.city import CitySummary
+from app.schemas.inputs import ChangeModel, InputModel, Latitude, Longitude, Name, Slug
 from app.schemas.page import PageQuery, PlainText
 
 
@@ -54,6 +55,7 @@ class LocationResponse(BaseModel):
     latitude: float
     longitude: float
     cities: list[CitySummary]
+    is_active: bool
     distance_meters: int | None
 
 
@@ -64,3 +66,65 @@ class CheckpointResponse(LocationResponse):
 
 class RoadResponse(LocationResponse):
     directions: list[RoadDirectionStatus]
+
+
+CitySlugs = Annotated[list[Slug], Field(min_length=1, max_length=10)]
+
+
+def _reject_same_ends(start_city: str | None, end_city: str | None) -> None:
+    if start_city is not None and start_city == end_city:
+        raise PydanticCustomError("same_road_ends", "A road must end in a different city")
+
+
+class CheckpointCreate(InputModel):
+    slug: Slug
+    name_ar: Name
+    name_en: Name
+    latitude: Latitude
+    longitude: Longitude
+    cities: CitySlugs
+    is_active: bool = True
+
+
+class CheckpointChange(ChangeModel):
+    """The slug cannot change: it is in page URLs and pinned lists."""
+
+    name_ar: Name | None = None
+    name_en: Name | None = None
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
+    cities: CitySlugs | None = None
+    is_active: bool | None = None
+
+
+class RoadCreate(InputModel):
+    """A road's cities are its two ends, which name its directions."""
+
+    slug: Slug
+    name_ar: Name
+    name_en: Name
+    latitude: Latitude
+    longitude: Longitude
+    start_city: Slug
+    end_city: Slug
+    is_active: bool = True
+
+    @model_validator(mode="after")
+    def require_different_ends(self) -> Self:
+        _reject_same_ends(self.start_city, self.end_city)
+        return self
+
+
+class RoadChange(ChangeModel):
+    name_ar: Name | None = None
+    name_en: Name | None = None
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
+    start_city: Slug | None = None
+    end_city: Slug | None = None
+    is_active: bool | None = None
+
+    @model_validator(mode="after")
+    def require_different_ends(self) -> Self:
+        _reject_same_ends(self.start_city, self.end_city)
+        return self

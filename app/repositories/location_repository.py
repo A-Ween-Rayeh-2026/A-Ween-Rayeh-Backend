@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, func, null, or_, select
+from sqlalchemy import ColumnElement, exists, func, null, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -31,6 +31,7 @@ class LocationFilter:
     slugs: tuple[str, ...] = ()
     search: str | None = None
     area: SearchArea | None = None
+    include_inactive: bool = False
 
 
 @dataclass(frozen=True)
@@ -42,7 +43,7 @@ class LocationMatch:
 
 
 class LocationRepository:
-    """Reads active locations. Inactive ones are treated as missing."""
+    """Stores checkpoints and roads. Reads skip inactive ones unless asked to include them."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -70,16 +71,34 @@ class LocationRepository:
         matches = [LocationMatch(location, meters) for location, meters in rows]
         return Page(items=matches, total=total or 0)
 
-    async def get_by_slug(self, location_type: LocationType, slug: str) -> Location | None:
-        return await self._session.scalar(
-            select(Location)
-            .where(Location.is_active, Location.type == location_type, Location.slug == slug)
-            .options(*LOAD_RELATED_CITIES)
-        )
+    async def get_by_slug(
+        self, location_type: LocationType, slug: str, *, include_inactive: bool = False
+    ) -> Location | None:
+        query = select(Location).where(Location.type == location_type, Location.slug == slug)
+        if not include_inactive:
+            query = query.where(Location.is_active)
+        return await self._session.scalar(query.options(*LOAD_RELATED_CITIES))
+
+    async def slug_exists(self, slug: str) -> bool:
+        """Checkpoints and roads share one set of slugs."""
+        return bool(await self._session.scalar(select(exists().where(Location.slug == slug))))
+
+    async def add(self, location: Location) -> None:
+        self._session.add(location)
+        await self._session.commit()
+
+    async def save(self) -> None:
+        await self._session.commit()
+
+    async def delete(self, location: Location) -> None:
+        await self._session.delete(location)
+        await self._session.commit()
 
 
 def _build_conditions(location_filter: LocationFilter) -> list[ColumnElement[bool]]:
-    conditions = [Location.is_active, Location.type == location_filter.type]
+    conditions = [Location.type == location_filter.type]
+    if not location_filter.include_inactive:
+        conditions.append(Location.is_active)
     if location_filter.city_slugs:
         # EXISTS, not a join: a location in two requested cities must appear once.
         conditions.append(Location.cities.any(City.slug.in_(location_filter.city_slugs)))

@@ -125,6 +125,73 @@
               ]
             }
           }
+        },
+        {
+          "name": "Create city (admin)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/cities",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cities"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"yatta\",\n  \"name_ar\": \"يطا\",\n  \"name_en\": \"Yatta\",\n  \"latitude\": 31.4486,\n  \"longitude\": 35.0942\n}"
+            }
+          }
+        },
+        {
+          "name": "Change city (admin)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{base_url}}/cities/yatta",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cities",
+                "yatta"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_en\": \"Yatta town\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete city (admin)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/cities/yatta",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cities",
+                "yatta"
+              ]
+            }
+          }
         }
       ]
     },
@@ -283,6 +350,98 @@
               ]
             }
           }
+        },
+        {
+          "name": "List with inactive (admin)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/checkpoints?include_inactive=true&limit=500",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints"
+              ],
+              "query": [
+                {
+                  "key": "include_inactive",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "500"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create checkpoint (admin)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/checkpoints",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"test-checkpoint\",\n  \"name_ar\": \"حاجز تجريبي\",\n  \"name_en\": \"Test checkpoint\",\n  \"latitude\": 32.2,\n  \"longitude\": 35.25,\n  \"cities\": [\n    \"nablus\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Change checkpoint (admin)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{base_url}}/checkpoints/test-checkpoint",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints",
+                "test-checkpoint"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete checkpoint (admin)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/checkpoints/test-checkpoint",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checkpoints",
+                "test-checkpoint"
+              ]
+            }
+          }
         }
       ]
     },
@@ -314,6 +473,94 @@
           "name": "Get road",
           "request": {
             "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/roads/nablus-ramallah",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "roads",
+                "nablus-ramallah"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List with inactive (admin)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/roads?include_inactive=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "roads"
+              ],
+              "query": [
+                {
+                  "key": "include_inactive",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create road (admin)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/roads",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "roads"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"nablus-ramallah\",\n  \"name_ar\": \"طريق نابلس رام الله\",\n  \"name_en\": \"Nablus - Ramallah road\",\n  \"latitude\": 32.05,\n  \"longitude\": 35.25,\n  \"start_city\": \"nablus\",\n  \"end_city\": \"ramallah\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Change road (admin)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{base_url}}/roads/nablus-ramallah",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "roads",
+                "nablus-ramallah"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"end_city\": \"jerusalem\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete road (admin)",
+          "request": {
+            "method": "DELETE",
             "url": {
               "raw": "{{base_url}}/roads/nablus-ramallah",
               "host": [
