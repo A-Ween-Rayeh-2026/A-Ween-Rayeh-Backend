@@ -187,6 +187,18 @@ async def test_sign_in_from_the_frontend_is_allowed(client: AsyncClient, admin: 
     assert response.status_code == 201
 
 
+async def test_sign_in_from_the_api_documentation_page_is_allowed(
+    client: AsyncClient, admin: Admin
+) -> None:
+    response = await client.post(
+        "/sessions",
+        json={"email": "admin@example.com", "password": ADMIN_PASSWORD},
+        headers={"Origin": "http://test"},
+    )
+
+    assert response.status_code == 201
+
+
 async def test_form_posts_are_not_accepted(client: AsyncClient, admin: Admin) -> None:
     response = await client.post(
         "/sessions", data={"email": "admin@example.com", "password": ADMIN_PASSWORD}

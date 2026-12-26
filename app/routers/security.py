@@ -38,12 +38,14 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 def require_trusted_origin(request: Request) -> None:
     """Reject changes requested by pages on other websites, which browsers mark with Origin.
 
-    Clients that are not browsers, such as Postman, send no Origin and are allowed.
+    Allowed: the frontend, the API's own pages such as /docs, and clients that are not browsers,
+    such as Postman, which send no Origin.
     """
     origin = request.headers.get("origin")
     if request.method in SAFE_METHODS or origin is None:
         return
-    if origin not in settings.cors_origins:
+    own_origin = f"{request.url.scheme}://{request.url.netloc}"
+    if origin != own_origin and origin not in settings.cors_origins:
         raise ForbiddenError(f"Requests from '{origin}' are not allowed")
 
 
