@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app.models import Admin, City, Location, LocationType
+from app.models import City, Location, LocationType, User, UserRole
 from app.routers.security import password_hasher
 
 
@@ -33,9 +33,9 @@ def build_road(start: City, end: City, slug: str = "nablus-ramallah", **override
     return build_checkpoint([start, end], slug, **(fields | overrides))
 
 
-ADMIN_PASSWORD = "correct horse battery"
+PASSWORD = "correct horse battery"
 
 
-def build_admin(email: str = "admin@example.com", **overrides: Any) -> Admin:
-    fields = {"password_hash": password_hasher.hash(ADMIN_PASSWORD)}
-    return Admin(email=email, **(fields | overrides))
+def build_user(email: str = "admin@example.com", **overrides: Any) -> User:
+    fields = {"password_hash": password_hasher.hash(PASSWORD), "role": UserRole.ADMIN}
+    return User(email=email, **(fields | overrides))

@@ -1,4 +1,4 @@
-"""Checks shared by every endpoint that needs a signed-in admin."""
+"""Checks shared by every endpoint that needs a signed-in user or an admin."""
 
 from typing import Annotated
 
@@ -10,15 +10,15 @@ from app.core.database import SessionDep
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.rate_limit import FailureLimiter
 from app.core.security import PasswordHasher, SessionTokens
-from app.models import AdminSession
-from app.repositories.admin_repository import AdminRepository, AdminSessionRepository
+from app.models import UserRole, UserSession
+from app.repositories.user_repository import UserRepository, UserSessionRepository
 from app.services.auth_service import AuthService, SignInLimits
 
-SESSION_COOKIE = "admin_session"
+SESSION_COOKIE = "session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 FIFTEEN_MINUTES = 15 * 60
-# The address limit is looser: behind the frontend's proxy, all admins share one address.
+# The address limit is looser: behind the frontend's proxy, all users share one address.
 sign_in_limits = SignInLimits(
     per_email=FailureLimiter(max_failures=5, window_seconds=FIFTEEN_MINUTES),
     per_ip=FailureLimiter(max_failures=30, window_seconds=FIFTEEN_MINUTES),
@@ -34,8 +34,8 @@ SessionToken = Annotated[str | None, Depends(session_cookie)]
 
 def get_auth_service(session: SessionDep) -> AuthService:
     return AuthService(
-        AdminRepository(session),
-        AdminSessionRepository(session),
+        UserRepository(session),
+        UserSessionRepository(session),
         sign_in_limits,
         password_hasher,
         session_tokens,
@@ -57,10 +57,20 @@ def require_trusted_origin(request: Request) -> None:
         raise ForbiddenError(f"Requests from '{origin}' are not allowed")
 
 
-async def get_current_session(token: SessionToken, auth: AuthServiceDep) -> AdminSession:
+async def get_current_session(token: SessionToken, auth: AuthServiceDep) -> UserSession:
     if not token:
         raise UnauthorizedError("Sign in to continue")
     return await auth.authenticate(token)
 
 
-CurrentSession = Annotated[AdminSession, Depends(get_current_session)]
+CurrentSession = Annotated[UserSession, Depends(get_current_session)]
+
+
+def require_admin(current: CurrentSession) -> UserSession:
+    """401 without a session, 403 for a signed-in user who is not an admin."""
+    if current.user.role != UserRole.ADMIN:
+        raise ForbiddenError("This needs an admin account")
+    return current
+
+
+CurrentAdmin = Annotated[UserSession, Depends(require_admin)]

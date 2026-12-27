@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
 
 from app.core.errors import (
     AccountDisabledError,
@@ -12,8 +13,8 @@ from app.core.errors import (
 )
 from app.core.rate_limit import FailureLimiter
 from app.core.security import PasswordHasher, SessionTokens
-from app.models import Admin, AdminSession
-from app.repositories.admin_repository import AdminRepository, AdminSessionRepository
+from app.models import User, UserRole, UserSession
+from app.repositories.user_repository import UserRepository, UserSessionRepository
 
 SESSION_LIFETIME = timedelta(hours=8)
 SESSION_IDLE_TIMEOUT = timedelta(hours=1)
@@ -33,82 +34,75 @@ class SignIn:
     """A new session. `token` goes into the cookie and is never stored."""
 
     token: str
-    session: AdminSession
-
-
-def normalize_email(email: str) -> str:
-    return email.strip().lower()
-
-
-def utc_now() -> datetime:
-    return datetime.now(UTC)
+    session: UserSession
 
 
 class AuthService:
-    """Signs admins in and out, and checks their sessions."""
+    """Signs users in and out, checks their sessions, and creates accounts."""
 
     def __init__(
         self,
-        admins: AdminRepository,
-        sessions: AdminSessionRepository,
+        users: UserRepository,
+        sessions: UserSessionRepository,
         limits: SignInLimits,
         passwords: PasswordHasher,
         tokens: SessionTokens,
-        clock: Callable[[], datetime] = utc_now,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
-        self._admins = admins
+        self._users = users
         self._sessions = sessions
         self._limits = limits
         self._passwords = passwords
         self._tokens = tokens
-        self._clock = clock
+        # Tests pass their own clock; the app uses the current time in UTC.
+        self._clock = clock or partial(datetime.now, UTC)
 
     async def sign_in(self, email: str, password: str, client_ip: str) -> SignIn:
-        email = normalize_email(email)
+        email = self._normalize_email(email)
         self._reject_if_limited(email, client_ip)
 
-        admin = await self._admins.get_by_email(email)
-        if admin is None:
+        user = await self._users.get_by_email(email)
+        if user is None:
             self._passwords.waste_check(password)
-        if admin is None or not self._passwords.verify(admin.password_hash, password):
+        if user is None or not self._passwords.verify(user.password_hash, password):
             self._limits.per_email.record_failure(email)
             self._limits.per_ip.record_failure(client_ip)
-            # One message for both cases, so it does not reveal which emails belong to admins.
+            # One message for both cases, so it does not reveal which emails have an account.
             raise InvalidCredentialsError("The email or password is incorrect")
 
         self._limits.per_email.reset(email)
         # Only after the password is proven, so it reveals nothing to someone guessing.
-        if not admin.is_active:
-            raise AccountDisabledError("This admin account is disabled")
-        return await self._start_session(admin)
+        if not user.is_active:
+            raise AccountDisabledError("This account is disabled")
+        return await self._start_session(user)
 
-    async def authenticate(self, token: str) -> AdminSession:
+    async def authenticate(self, token: str) -> UserSession:
         """Return the valid session for this token and mark it as used."""
-        admin_session = await self._sessions.get_by_token_hash(self._tokens.hash(token))
+        user_session = await self._sessions.get_by_token_hash(self._tokens.hash(token))
         now = self._clock()
-        if admin_session is None or not _is_within_its_lifetime(admin_session, now):
+        if user_session is None or not self._is_within_its_lifetime(user_session, now):
             raise UnauthorizedError("Sign in to continue")
-        if not admin_session.admin.is_active:
-            await self._sessions.delete(admin_session)
-            raise AccountDisabledError("This admin account is disabled")
-        admin_session.last_used_at = now
+        if not user_session.user.is_active:
+            await self._sessions.delete(user_session)
+            raise AccountDisabledError("This account is disabled")
+        user_session.last_used_at = now
         await self._sessions.save()
-        return admin_session
+        return user_session
 
     async def sign_out(self, token: str) -> None:
-        admin_session = await self._sessions.get_by_token_hash(self._tokens.hash(token))
-        if admin_session is not None:
-            await self._sessions.delete(admin_session)
+        user_session = await self._sessions.get_by_token_hash(self._tokens.hash(token))
+        if user_session is not None:
+            await self._sessions.delete(user_session)
 
-    async def create_admin(self, email: str, password: str) -> Admin:
-        email = normalize_email(email)
+    async def create_user(self, email: str, password: str, role: UserRole) -> User:
+        email = self._normalize_email(email)
         if len(password) < MIN_PASSWORD_LENGTH:
             raise InvalidInputError(f"The password needs at least {MIN_PASSWORD_LENGTH} characters")
-        if await self._admins.get_by_email(email) is not None:
-            raise ConflictError(f"An admin with the email '{email}' already exists")
-        admin = Admin(email=email, password_hash=self._passwords.hash(password))
-        await self._admins.add(admin)
-        return admin
+        if await self._users.get_by_email(email) is not None:
+            raise ConflictError(f"An account with the email '{email}' already exists")
+        user = User(email=email, password_hash=self._passwords.hash(password), role=role)
+        await self._users.add(user)
+        return user
 
     def _reject_if_limited(self, email: str, client_ip: str) -> None:
         wait = max(
@@ -118,22 +112,26 @@ class AuthService:
         if wait:
             raise TooManyAttemptsError(wait)
 
-    async def _start_session(self, admin: Admin) -> SignIn:
+    async def _start_session(self, user: User) -> SignIn:
         now = self._clock()
-        await self._sessions.delete_expired(admin.id, now)
+        await self._sessions.delete_expired(user.id, now)
         token = self._tokens.new()
-        admin_session = AdminSession(
-            admin=admin,
+        user_session = UserSession(
+            user=user,
             token_hash=self._tokens.hash(token),
             created_at=now,
             last_used_at=now,
             expires_at=now + SESSION_LIFETIME,
         )
-        await self._sessions.add(admin_session)
-        return SignIn(token=token, session=admin_session)
+        await self._sessions.add(user_session)
+        return SignIn(token=token, session=user_session)
 
+    @staticmethod
+    def _normalize_email(email: str) -> str:
+        return email.strip().lower()
 
-def _is_within_its_lifetime(admin_session: AdminSession, now: datetime) -> bool:
-    return (
-        now < admin_session.expires_at and now < admin_session.last_used_at + SESSION_IDLE_TIMEOUT
-    )
+    @staticmethod
+    def _is_within_its_lifetime(user_session: UserSession, now: datetime) -> bool:
+        return (
+            now < user_session.expires_at and now < user_session.last_used_at + SESSION_IDLE_TIMEOUT
+        )
