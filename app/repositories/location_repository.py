@@ -51,8 +51,8 @@ class LocationRepository:
         self, location_filter: LocationFilter, *, limit: int, offset: int
     ) -> Page[LocationMatch]:
         area = location_filter.area
-        distance = _distance_from(area) if area else null()
-        conditions = _build_conditions(location_filter)
+        distance = self._distance_from(area) if area else null()
+        conditions = self._build_conditions(location_filter)
         if area:
             conditions.append(distance <= area.radius_meters)
 
@@ -77,32 +77,32 @@ class LocationRepository:
             .options(*LOAD_RELATED_CITIES)
         )
 
-
-def _build_conditions(location_filter: LocationFilter) -> list[ColumnElement[bool]]:
-    conditions = [Location.is_active, Location.type == location_filter.type]
-    if location_filter.city_slugs:
-        # EXISTS, not a join: a location in two requested cities must appear once.
-        conditions.append(Location.cities.any(City.slug.in_(location_filter.city_slugs)))
-    if location_filter.slugs:
-        conditions.append(Location.slug.in_(location_filter.slugs))
-    if location_filter.search:
-        conditions.append(
-            or_(
-                Location.name_ar.icontains(location_filter.search, autoescape=True),
-                Location.name_en.icontains(location_filter.search, autoescape=True),
+    @staticmethod
+    def _build_conditions(location_filter: LocationFilter) -> list[ColumnElement[bool]]:
+        conditions = [Location.is_active, Location.type == location_filter.type]
+        if location_filter.city_slugs:
+            # EXISTS, not a join: a location in two requested cities must appear once.
+            conditions.append(Location.cities.any(City.slug.in_(location_filter.city_slugs)))
+        if location_filter.slugs:
+            conditions.append(Location.slug.in_(location_filter.slugs))
+        if location_filter.search:
+            conditions.append(
+                or_(
+                    Location.name_ar.icontains(location_filter.search, autoescape=True),
+                    Location.name_en.icontains(location_filter.search, autoescape=True),
+                )
             )
+        return conditions
+
+    @staticmethod
+    def _distance_from(area: SearchArea) -> ColumnElement[float]:
+        """Build the haversine formula: the distance in meters over the Earth's surface."""
+        half_latitude_change = func.radians(Location.latitude - area.latitude) / 2
+        half_longitude_change = func.radians(Location.longitude - area.longitude) / 2
+        haversine = func.power(func.sin(half_latitude_change), 2) + (
+            func.cos(func.radians(area.latitude))
+            * func.cos(func.radians(Location.latitude))
+            * func.power(func.sin(half_longitude_change), 2)
         )
-    return conditions
-
-
-def _distance_from(area: SearchArea) -> ColumnElement[float]:
-    """Build the haversine formula: the distance in meters over the Earth's surface."""
-    half_latitude_change = func.radians(Location.latitude - area.latitude) / 2
-    half_longitude_change = func.radians(Location.longitude - area.longitude) / 2
-    haversine = func.power(func.sin(half_latitude_change), 2) + (
-        func.cos(func.radians(area.latitude))
-        * func.cos(func.radians(Location.latitude))
-        * func.power(func.sin(half_longitude_change), 2)
-    )
-    # Rounding can push the value just above 1, which asin rejects.
-    return 2 * EARTH_RADIUS_METERS * func.asin(func.sqrt(func.least(1.0, haversine)))
+        # Rounding can push the value just above 1, which asin rejects.
+        return 2 * EARTH_RADIUS_METERS * func.asin(func.sqrt(func.least(1.0, haversine)))
