@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.database import SessionDep
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.rate_limit import FailureLimiter
+from app.core.security import PasswordHasher, SessionTokens
 from app.models import AdminSession
 from app.repositories.admin_repository import AdminRepository, AdminSessionRepository
 from app.services.auth_service import AuthService, SignInLimits
@@ -23,12 +24,22 @@ sign_in_limits = SignInLimits(
     per_ip=FailureLimiter(max_failures=30, window_seconds=FIFTEEN_MINUTES),
 )
 
+# One of each for the whole app: building the hasher computes a slow Argon2 hash.
+password_hasher = PasswordHasher()
+session_tokens = SessionTokens()
+
 session_cookie = APIKeyCookie(name=SESSION_COOKIE, auto_error=False)
 SessionToken = Annotated[str | None, Depends(session_cookie)]
 
 
 def get_auth_service(session: SessionDep) -> AuthService:
-    return AuthService(AdminRepository(session), AdminSessionRepository(session), sign_in_limits)
+    return AuthService(
+        AdminRepository(session),
+        AdminSessionRepository(session),
+        sign_in_limits,
+        password_hasher,
+        session_tokens,
+    )
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]

@@ -11,13 +11,7 @@ from app.core.errors import (
     UnauthorizedError,
 )
 from app.core.rate_limit import FailureLimiter
-from app.core.security import (
-    hash_password,
-    hash_session_token,
-    new_session_token,
-    verify_password,
-    waste_password_check,
-)
+from app.core.security import PasswordHasher, SessionTokens
 from app.models import Admin, AdminSession
 from app.repositories.admin_repository import AdminRepository, AdminSessionRepository
 
@@ -58,11 +52,15 @@ class AuthService:
         admins: AdminRepository,
         sessions: AdminSessionRepository,
         limits: SignInLimits,
+        passwords: PasswordHasher,
+        tokens: SessionTokens,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._admins = admins
         self._sessions = sessions
         self._limits = limits
+        self._passwords = passwords
+        self._tokens = tokens
         self._clock = clock
 
     async def sign_in(self, email: str, password: str, client_ip: str) -> SignIn:
@@ -71,8 +69,8 @@ class AuthService:
 
         admin = await self._admins.get_by_email(email)
         if admin is None:
-            waste_password_check(password)
-        if admin is None or not verify_password(admin.password_hash, password):
+            self._passwords.waste_check(password)
+        if admin is None or not self._passwords.verify(admin.password_hash, password):
             self._limits.per_email.record_failure(email)
             self._limits.per_ip.record_failure(client_ip)
             # One message for both cases, so it does not reveal which emails belong to admins.
@@ -86,7 +84,7 @@ class AuthService:
 
     async def authenticate(self, token: str) -> AdminSession:
         """Return the valid session for this token and mark it as used."""
-        admin_session = await self._sessions.get_by_token_hash(hash_session_token(token))
+        admin_session = await self._sessions.get_by_token_hash(self._tokens.hash(token))
         now = self._clock()
         if admin_session is None or not _is_within_its_lifetime(admin_session, now):
             raise UnauthorizedError("Sign in to continue")
@@ -98,7 +96,7 @@ class AuthService:
         return admin_session
 
     async def sign_out(self, token: str) -> None:
-        admin_session = await self._sessions.get_by_token_hash(hash_session_token(token))
+        admin_session = await self._sessions.get_by_token_hash(self._tokens.hash(token))
         if admin_session is not None:
             await self._sessions.delete(admin_session)
 
@@ -108,7 +106,7 @@ class AuthService:
             raise InvalidInputError(f"The password needs at least {MIN_PASSWORD_LENGTH} characters")
         if await self._admins.get_by_email(email) is not None:
             raise ConflictError(f"An admin with the email '{email}' already exists")
-        admin = Admin(email=email, password_hash=hash_password(password))
+        admin = Admin(email=email, password_hash=self._passwords.hash(password))
         await self._admins.add(admin)
         return admin
 
@@ -123,10 +121,10 @@ class AuthService:
     async def _start_session(self, admin: Admin) -> SignIn:
         now = self._clock()
         await self._sessions.delete_expired(admin.id, now)
-        token = new_session_token()
+        token = self._tokens.new()
         admin_session = AdminSession(
             admin=admin,
-            token_hash=hash_session_token(token),
+            token_hash=self._tokens.hash(token),
             created_at=now,
             last_used_at=now,
             expires_at=now + SESSION_LIFETIME,

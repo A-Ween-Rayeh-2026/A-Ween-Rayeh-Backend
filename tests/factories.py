@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from app.core.security import hash_password
 from app.models import Admin, City, Location, LocationType
+from app.routers.security import password_hasher
 
 
 def build_city(slug: str = "nablus", **overrides: Any) -> City:
@@ -37,5 +37,5 @@ ADMIN_PASSWORD = "correct horse battery"
 
 
 def build_admin(email: str = "admin@example.com", **overrides: Any) -> Admin:
-    fields = {"password_hash": hash_password(ADMIN_PASSWORD)}
+    fields = {"password_hash": password_hasher.hash(ADMIN_PASSWORD)}
     return Admin(email=email, **(fields | overrides))

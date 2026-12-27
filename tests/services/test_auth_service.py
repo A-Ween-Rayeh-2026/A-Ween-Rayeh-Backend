@@ -2,8 +2,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, InvalidInputError
-from app.core.security import verify_password
-from app.routers.security import get_auth_service
+from app.routers.security import get_auth_service, password_hasher
 
 
 async def test_new_admin_is_stored_with_a_hashed_password(session: AsyncSession) -> None:
@@ -11,7 +10,7 @@ async def test_new_admin_is_stored_with_a_hashed_password(session: AsyncSession)
 
     assert admin.email == "new@example.com"
     assert "a long password!" not in admin.password_hash
-    assert verify_password(admin.password_hash, "a long password!")
+    assert password_hasher.verify(admin.password_hash, "a long password!")
 
 
 async def test_short_password_is_refused(session: AsyncSession) -> None:
