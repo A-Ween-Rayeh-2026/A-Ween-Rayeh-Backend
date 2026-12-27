@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.error_handlers import register_error_handlers
+from app.core.error_handlers import ErrorHandlers
 from app.routers import checkpoints, cities, health, roads, sessions
 from app.schemas.error import ErrorResponse
 
@@ -14,7 +14,7 @@ app = FastAPI(
     # Replaces FastAPI's default 422 shape in the generated documentation.
     responses={status: {"model": ErrorResponse} for status in (422, 500, 503)},
 )
-register_error_handlers(app)
+ErrorHandlers().register(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
