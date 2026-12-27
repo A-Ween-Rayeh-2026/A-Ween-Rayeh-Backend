@@ -1,14 +1,10 @@
 from datetime import datetime
-from enum import StrEnum
 
 from sqlalchemy import DateTime, Enum, ForeignKey, String, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
-
-
-class UserRole(StrEnum):
-    ADMIN = "admin"
+from app.models.enums import UserRole
 
 
 class User(Base):

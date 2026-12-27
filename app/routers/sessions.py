@@ -3,9 +3,9 @@ from http import HTTPStatus
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.core.config import settings
+from app.core.constants import SESSION_COOKIE, SESSION_LIFETIME
 from app.models import UserSession
 from app.routers.security import (
-    SESSION_COOKIE,
     AuthServiceDep,
     CurrentSession,
     SessionToken,
@@ -13,7 +13,6 @@ from app.routers.security import (
 )
 from app.schemas.error import ErrorResponse
 from app.schemas.session import SessionResponse, SignInRequest, UserSummary
-from app.services.auth_service import SESSION_LIFETIME
 
 router = APIRouter(
     prefix="/sessions",

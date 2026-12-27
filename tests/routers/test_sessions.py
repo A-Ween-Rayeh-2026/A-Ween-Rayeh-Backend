@@ -6,8 +6,9 @@ from httpx import AsyncClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.constants import SESSION_COOKIE
 from app.models import User, UserSession
-from app.routers.security import SESSION_COOKIE, sign_in_limits
+from app.routers.security import sign_in_limits
 from tests.factories import PASSWORD, build_user
 
 CURRENT = "/sessions/current"

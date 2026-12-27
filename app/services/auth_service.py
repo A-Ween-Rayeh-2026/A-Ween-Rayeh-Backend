@@ -1,8 +1,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from functools import partial
 
+from app.core.constants import MIN_PASSWORD_LENGTH, SESSION_IDLE_TIMEOUT, SESSION_LIFETIME
 from app.core.errors import (
     AccountDisabledError,
     ConflictError,
@@ -15,10 +16,6 @@ from app.core.rate_limit import FailureLimiter
 from app.core.security import PasswordHasher, SessionTokens
 from app.models import User, UserRole, UserSession
 from app.repositories.user_repository import UserRepository, UserSessionRepository
-
-SESSION_LIFETIME = timedelta(hours=8)
-SESSION_IDLE_TIMEOUT = timedelta(hours=1)
-MIN_PASSWORD_LENGTH = 12
 
 
 @dataclass(frozen=True)
