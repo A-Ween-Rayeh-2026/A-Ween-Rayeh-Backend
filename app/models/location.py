@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
 from app.models.city import City
-from app.models.coordinates import CoordinatesMixin, coordinate_checks
+from app.models.coordinates import CoordinatesMixin
 
 
 class LocationType(StrEnum):
@@ -27,7 +27,7 @@ class Location(CoordinatesMixin, Base):
 
     __tablename__ = "locations"
     __table_args__ = (
-        *coordinate_checks(),
+        *CoordinatesMixin.coordinate_checks(),
         CheckConstraint(
             "num_nonnulls(start_city_id, end_city_id) = CASE type WHEN 'road' THEN 2 ELSE 0 END",
             name="road_ends",

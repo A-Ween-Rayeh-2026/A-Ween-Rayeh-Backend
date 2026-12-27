@@ -6,9 +6,10 @@ from httpx import AsyncClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Admin, AdminSession
-from app.routers.security import SESSION_COOKIE, sign_in_limits
-from tests.factories import ADMIN_PASSWORD, build_admin
+from app.core.constants import SESSION_COOKIE
+from app.models import User, UserSession
+from app.routers.security import sign_in_limits
+from tests.factories import PASSWORD, build_user
 
 CURRENT = "/sessions/current"
 
@@ -21,24 +22,22 @@ def clear_sign_in_limits() -> Iterator[None]:
 
 
 @pytest.fixture
-async def admin(session: AsyncSession) -> Admin:
-    admin = build_admin()
-    session.add_all([admin, build_admin("disabled@example.com", is_active=False)])
+async def admin(session: AsyncSession) -> User:
+    admin = build_user()
+    session.add_all([admin, build_user("disabled@example.com", is_active=False)])
     await session.commit()
     return admin
 
 
-async def sign_in(
-    client: AsyncClient, email: str = "admin@example.com", password: str = ADMIN_PASSWORD
-):
+async def sign_in(client: AsyncClient, email: str = "admin@example.com", password: str = PASSWORD):
     return await client.post("/sessions", json={"email": email, "password": password})
 
 
-async def test_sign_in_sets_a_protected_cookie(client: AsyncClient, admin: Admin) -> None:
+async def test_sign_in_sets_a_protected_cookie(client: AsyncClient, admin: User) -> None:
     response = await sign_in(client, email="  Admin@Example.com ")
 
     assert response.status_code == 201
-    assert response.json()["admin"] == {"email": "admin@example.com"}
+    assert response.json()["user"] == {"email": "admin@example.com", "role": "admin"}
     cookie = response.headers["set-cookie"]
     assert cookie.startswith(f"{SESSION_COOKIE}=")
     assert "HttpOnly" in cookie
@@ -46,21 +45,21 @@ async def test_sign_in_sets_a_protected_cookie(client: AsyncClient, admin: Admin
     assert "Max-Age=28800" in cookie
 
 
-async def test_cookie_opens_the_current_session(client: AsyncClient, admin: Admin) -> None:
+async def test_cookie_opens_the_current_session(client: AsyncClient, admin: User) -> None:
     await sign_in(client)
 
     response = await client.get(CURRENT)
 
     assert response.status_code == 200
-    assert response.json()["admin"]["email"] == "admin@example.com"
+    assert response.json()["user"]["email"] == "admin@example.com"
 
 
 async def test_only_a_hash_of_the_token_is_stored(
-    client: AsyncClient, admin: Admin, session: AsyncSession
+    client: AsyncClient, admin: User, session: AsyncSession
 ) -> None:
     token = (await sign_in(client)).cookies[SESSION_COOKIE]
 
-    stored = await session.scalar(select(AdminSession.token_hash))
+    stored = await session.scalar(select(UserSession.token_hash))
 
     assert stored is not None
     assert token not in stored
@@ -69,11 +68,11 @@ async def test_only_a_hash_of_the_token_is_stored(
 
 @pytest.mark.parametrize(
     ("email", "password"),
-    [("admin@example.com", "wrong password"), ("nobody@example.com", ADMIN_PASSWORD)],
+    [("admin@example.com", "wrong password"), ("nobody@example.com", PASSWORD)],
     ids=["wrong password", "unknown email"],
 )
 async def test_wrong_email_and_wrong_password_get_the_same_error(
-    client: AsyncClient, admin: Admin, email: str, password: str
+    client: AsyncClient, admin: User, email: str, password: str
 ) -> None:
     response = await sign_in(client, email, password)
 
@@ -87,7 +86,7 @@ async def test_wrong_email_and_wrong_password_get_the_same_error(
 
 
 async def test_disabled_account_is_named_only_with_the_right_password(
-    client: AsyncClient, admin: Admin
+    client: AsyncClient, admin: User
 ) -> None:
     wrong = await sign_in(client, "disabled@example.com", "wrong password")
     right = await sign_in(client, "disabled@example.com")
@@ -98,9 +97,7 @@ async def test_disabled_account_is_named_only_with_the_right_password(
     assert "set-cookie" not in right.headers
 
 
-async def test_too_many_wrong_passwords_block_the_account(
-    client: AsyncClient, admin: Admin
-) -> None:
+async def test_too_many_wrong_passwords_block_the_account(client: AsyncClient, admin: User) -> None:
     for _ in range(5):
         await sign_in(client, password="wrong password")
 
@@ -111,7 +108,7 @@ async def test_too_many_wrong_passwords_block_the_account(
     assert int(response.headers["retry-after"]) > 0
 
 
-async def test_requests_without_a_valid_cookie_are_401(client: AsyncClient, admin: Admin) -> None:
+async def test_requests_without_a_valid_cookie_are_401(client: AsyncClient, admin: User) -> None:
     assert (await client.get(CURRENT)).status_code == 401
 
     client.cookies.set(SESSION_COOKIE, "made-up-token")
@@ -124,22 +121,22 @@ async def test_requests_without_a_valid_cookie_are_401(client: AsyncClient, admi
 @pytest.mark.parametrize(
     "change",
     [
-        {"expires_at": AdminSession.created_at},
-        {"last_used_at": AdminSession.last_used_at - timedelta(hours=2)},
+        {"expires_at": UserSession.created_at},
+        {"last_used_at": UserSession.last_used_at - timedelta(hours=2)},
     ],
     ids=["past its lifetime", "idle too long"],
 )
 async def test_old_session_is_rejected(
-    client: AsyncClient, admin: Admin, session: AsyncSession, change: dict
+    client: AsyncClient, admin: User, session: AsyncSession, change: dict
 ) -> None:
     await sign_in(client)
-    await session.execute(update(AdminSession).values(**change))
+    await session.execute(update(UserSession).values(**change))
 
     assert (await client.get(CURRENT)).status_code == 401
 
 
 async def test_disabling_an_admin_ends_their_session_at_once(
-    client: AsyncClient, admin: Admin, session: AsyncSession
+    client: AsyncClient, admin: User, session: AsyncSession
 ) -> None:
     await sign_in(client)
     admin.is_active = False
@@ -153,7 +150,7 @@ async def test_disabling_an_admin_ends_their_session_at_once(
 
 
 async def test_sign_out_ends_the_session_and_clears_the_cookie(
-    client: AsyncClient, admin: Admin
+    client: AsyncClient, admin: User
 ) -> None:
     token = (await sign_in(client)).cookies[SESSION_COOKIE]
 
@@ -166,10 +163,10 @@ async def test_sign_out_ends_the_session_and_clears_the_cookie(
     assert (await client.delete(CURRENT)).status_code == 204
 
 
-async def test_sign_in_from_another_website_is_forbidden(client: AsyncClient, admin: Admin) -> None:
+async def test_sign_in_from_another_website_is_forbidden(client: AsyncClient, admin: User) -> None:
     response = await client.post(
         "/sessions",
-        json={"email": "admin@example.com", "password": ADMIN_PASSWORD},
+        json={"email": "admin@example.com", "password": PASSWORD},
         headers={"Origin": "https://evil.example"},
     )
 
@@ -177,10 +174,10 @@ async def test_sign_in_from_another_website_is_forbidden(client: AsyncClient, ad
     assert response.json()["error"]["code"] == "forbidden"
 
 
-async def test_sign_in_from_the_frontend_is_allowed(client: AsyncClient, admin: Admin) -> None:
+async def test_sign_in_from_the_frontend_is_allowed(client: AsyncClient, admin: User) -> None:
     response = await client.post(
         "/sessions",
-        json={"email": "admin@example.com", "password": ADMIN_PASSWORD},
+        json={"email": "admin@example.com", "password": PASSWORD},
         headers={"Origin": "http://localhost:3000"},
     )
 
@@ -188,20 +185,20 @@ async def test_sign_in_from_the_frontend_is_allowed(client: AsyncClient, admin: 
 
 
 async def test_sign_in_from_the_api_documentation_page_is_allowed(
-    client: AsyncClient, admin: Admin
+    client: AsyncClient, admin: User
 ) -> None:
     response = await client.post(
         "/sessions",
-        json={"email": "admin@example.com", "password": ADMIN_PASSWORD},
+        json={"email": "admin@example.com", "password": PASSWORD},
         headers={"Origin": "http://test"},
     )
 
     assert response.status_code == 201
 
 
-async def test_form_posts_are_not_accepted(client: AsyncClient, admin: Admin) -> None:
+async def test_form_posts_are_not_accepted(client: AsyncClient, admin: User) -> None:
     response = await client.post(
-        "/sessions", data={"email": "admin@example.com", "password": ADMIN_PASSWORD}
+        "/sessions", data={"email": "admin@example.com", "password": PASSWORD}
     )
 
     assert response.status_code == 422

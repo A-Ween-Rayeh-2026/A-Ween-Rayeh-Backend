@@ -3,14 +3,20 @@
 import asyncio
 
 from app.core.database import engine, session_factory
-from app.seed.seeder import seed_database
+from app.seed.seeder import SeedData, Seeder
 
 
-async def main() -> None:
-    async with session_factory() as session:
-        added = await seed_database(session)
-    await engine.dispose()
-    print(f"Added {added.cities} cities and {added.checkpoints} checkpoints")
+class SeedCommand:
+    """The command line tool: seeds the database and reports what it added."""
+
+    def run(self) -> None:
+        asyncio.run(self._seed())
+
+    async def _seed(self) -> None:
+        async with session_factory() as session:
+            added = await Seeder(session, SeedData()).run()
+        await engine.dispose()
+        print(f"Added {added.cities} cities and {added.checkpoints} checkpoints")
 
 
-asyncio.run(main())
+SeedCommand().run()

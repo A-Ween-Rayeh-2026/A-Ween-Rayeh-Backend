@@ -5,7 +5,7 @@ from httpx import AsyncClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Admin
+from app.models import User
 from tests.factories import build_checkpoint, build_city
 
 JENIN = {
@@ -49,7 +49,7 @@ async def test_changes_need_a_signed_in_admin(client: AsyncClient, method: str, 
 async def test_a_disabled_admin_cannot_change_data(
     admin_client: AsyncClient, session: AsyncSession
 ) -> None:
-    await session.execute(update(Admin).values(is_active=False))
+    await session.execute(update(User).values(is_active=False))
     await session.commit()
 
     response = await admin_client.post("/cities", json=JENIN)

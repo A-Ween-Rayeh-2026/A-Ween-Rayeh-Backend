@@ -37,7 +37,7 @@ class LocationService:
             city_slugs=tuple(query.city),
             slugs=tuple(query.slug),
             search=query.search,
-            area=_build_area(query),
+            area=self._build_area(query),
             include_inactive=include_inactive,
         )
         return await self._locations.find_page(
@@ -132,8 +132,8 @@ class LocationService:
         road.start_city, road.end_city = ends
         road.cities = ends
 
-
-def _build_area(query: LocationQuery) -> SearchArea | None:
-    if query.lat is None or query.lng is None:
-        return None
-    return SearchArea(latitude=query.lat, longitude=query.lng, radius_meters=query.radius_m)
+    @staticmethod
+    def _build_area(query: LocationQuery) -> SearchArea | None:
+        if query.lat is None or query.lng is None:
+            return None
+        return SearchArea(latitude=query.lat, longitude=query.lng, radius_meters=query.radius_m)

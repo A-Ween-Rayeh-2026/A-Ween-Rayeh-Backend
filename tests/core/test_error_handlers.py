@@ -6,7 +6,7 @@ from fastapi import FastAPI, Query
 from httpx import ASGITransport, AsyncClient, Response
 from pydantic import BaseModel
 
-from app.core.error_handlers import register_error_handlers
+from app.core.error_handlers import ErrorHandlers
 from app.core.errors import NotFoundError
 
 
@@ -17,7 +17,7 @@ class Trip(BaseModel):
 def build_failing_app() -> FastAPI:
     """Build an app whose endpoints fail in each way the handlers cover."""
     app = FastAPI()
-    register_error_handlers(app)
+    ErrorHandlers().register(app)
 
     @app.get("/missing-city")
     async def raise_not_found() -> None:

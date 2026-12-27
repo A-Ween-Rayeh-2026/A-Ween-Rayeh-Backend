@@ -30,37 +30,49 @@ class AddedCounts:
     checkpoints: int
 
 
-def load_cities() -> list[CitySeed]:
-    return TypeAdapter(list[CitySeed]).validate_json((DATA_FOLDER / "cities.json").read_bytes())
+class SeedData:
+    """Reads the starting cities and checkpoints from the JSON files in `data/`."""
+
+    def __init__(self, folder: Path = DATA_FOLDER) -> None:
+        self._folder = folder
+
+    def cities(self) -> list[CitySeed]:
+        return TypeAdapter(list[CitySeed]).validate_json(self._read("cities.json"))
+
+    def checkpoints(self) -> list[CheckpointSeed]:
+        return TypeAdapter(list[CheckpointSeed]).validate_json(self._read("checkpoints.json"))
+
+    def _read(self, name: str) -> bytes:
+        return (self._folder / name).read_bytes()
 
 
-def load_checkpoints() -> list[CheckpointSeed]:
-    return TypeAdapter(list[CheckpointSeed]).validate_json(
-        (DATA_FOLDER / "checkpoints.json").read_bytes()
-    )
+class Seeder:
+    """Adds items whose slug is missing. Existing ones stay as they are, with any admin edits."""
 
+    def __init__(self, session: AsyncSession, data: SeedData) -> None:
+        self._session = session
+        self._data = data
 
-async def seed_database(session: AsyncSession) -> AddedCounts:
-    """Add items whose slug is missing. Existing ones stay as they are, with any admin edits."""
-    cities = {city.slug: city for city in await session.scalars(select(City))}
-    new_cities = [
-        City(**seed.model_dump(exclude={"osm_element"}))
-        for seed in load_cities()
-        if seed.slug not in cities
-    ]
-    cities |= {city.slug: city for city in new_cities}
+    async def run(self) -> AddedCounts:
+        cities = {city.slug: city for city in await self._session.scalars(select(City))}
+        new_cities = [
+            City(**seed.model_dump(exclude={"osm_element"}))
+            for seed in self._data.cities()
+            if seed.slug not in cities
+        ]
+        cities |= {city.slug: city for city in new_cities}
 
-    existing_slugs = set(await session.scalars(select(Location.slug)))
-    new_checkpoints = [
-        Location(
-            **seed.model_dump(exclude={"osm_element", "cities"}),
-            type=LocationType.CHECKPOINT,
-            cities=[cities[slug] for slug in seed.cities],
-        )
-        for seed in load_checkpoints()
-        if seed.slug not in existing_slugs
-    ]
+        existing_slugs = set(await self._session.scalars(select(Location.slug)))
+        new_checkpoints = [
+            Location(
+                **seed.model_dump(exclude={"osm_element", "cities"}),
+                type=LocationType.CHECKPOINT,
+                cities=[cities[slug] for slug in seed.cities],
+            )
+            for seed in self._data.checkpoints()
+            if seed.slug not in existing_slugs
+        ]
 
-    session.add_all([*new_cities, *new_checkpoints])
-    await session.commit()
-    return AddedCounts(cities=len(new_cities), checkpoints=len(new_checkpoints))
+        self._session.add_all([*new_cities, *new_checkpoints])
+        await self._session.commit()
+        return AddedCounts(cities=len(new_cities), checkpoints=len(new_checkpoints))

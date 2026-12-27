@@ -1,4 +1,4 @@
-"""Checks shared by every endpoint that needs a signed-in admin."""
+"""Checks shared by every endpoint that needs a signed-in user or an admin."""
 
 from typing import Annotated, Any
 
@@ -6,30 +6,43 @@ from fastapi import Depends, Query, Request
 from fastapi.security import APIKeyCookie
 
 from app.core.config import settings
+from app.core.constants import (
+    MAX_FAILURES_PER_EMAIL,
+    MAX_FAILURES_PER_IP,
+    SAFE_METHODS,
+    SESSION_COOKIE,
+    SIGN_IN_WINDOW_SECONDS,
+)
 from app.core.database import SessionDep
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.rate_limit import FailureLimiter
-from app.models import AdminSession
-from app.repositories.admin_repository import AdminRepository, AdminSessionRepository
+from app.core.security import PasswordHasher, SessionTokens
+from app.models import UserRole, UserSession
+from app.repositories.user_repository import UserRepository, UserSessionRepository
 from app.schemas.error import ErrorResponse
 from app.services.auth_service import AuthService, SignInLimits
 
-SESSION_COOKIE = "admin_session"
-SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-
-FIFTEEN_MINUTES = 15 * 60
-# The address limit is looser: behind the frontend's proxy, all admins share one address.
 sign_in_limits = SignInLimits(
-    per_email=FailureLimiter(max_failures=5, window_seconds=FIFTEEN_MINUTES),
-    per_ip=FailureLimiter(max_failures=30, window_seconds=FIFTEEN_MINUTES),
+    per_email=FailureLimiter(MAX_FAILURES_PER_EMAIL, window_seconds=SIGN_IN_WINDOW_SECONDS),
+    per_ip=FailureLimiter(MAX_FAILURES_PER_IP, window_seconds=SIGN_IN_WINDOW_SECONDS),
 )
+
+# One of each for the whole app: building the hasher computes a slow Argon2 hash.
+password_hasher = PasswordHasher()
+session_tokens = SessionTokens()
 
 session_cookie = APIKeyCookie(name=SESSION_COOKIE, auto_error=False)
 SessionToken = Annotated[str | None, Depends(session_cookie)]
 
 
 def get_auth_service(session: SessionDep) -> AuthService:
-    return AuthService(AdminRepository(session), AdminSessionRepository(session), sign_in_limits)
+    return AuthService(
+        UserRepository(session),
+        UserSessionRepository(session),
+        sign_in_limits,
+        password_hasher,
+        session_tokens,
+    )
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
@@ -49,17 +62,27 @@ def require_trusted_origin(request: Request) -> None:
         raise ForbiddenError(f"Requests from '{origin}' are not allowed")
 
 
-async def get_current_session(token: SessionToken, auth: AuthServiceDep) -> AdminSession:
+async def get_current_session(token: SessionToken, auth: AuthServiceDep) -> UserSession:
     if not token:
         raise UnauthorizedError("Sign in to continue")
     return await auth.authenticate(token)
 
 
-CurrentSession = Annotated[AdminSession, Depends(get_current_session)]
+CurrentSession = Annotated[UserSession, Depends(get_current_session)]
+
+
+def require_admin(current: CurrentSession) -> UserSession:
+    """401 without a session, 403 for a signed-in user who is not an admin."""
+    if current.user.role != UserRole.ADMIN:
+        raise ForbiddenError("This needs an admin account")
+    return current
+
+
+CurrentAdmin = Annotated[UserSession, Depends(require_admin)]
 
 
 # For endpoints that change data. The origin check runs first, so a foreign site gets 403.
-ADMIN_ONLY = [Depends(require_trusted_origin), Depends(get_current_session)]
+ADMIN_ONLY = [Depends(require_trusted_origin), Depends(require_admin)]
 ADMIN_RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {"model": ErrorResponse},
     403: {"model": ErrorResponse},
@@ -75,7 +98,7 @@ async def allow_inactive(
 ) -> bool:
     """Inactive items are hidden from the public, so asking for them needs a signed-in admin."""
     if include_inactive:
-        await get_current_session(token, auth)
+        require_admin(await get_current_session(token, auth))
     return include_inactive
 
 

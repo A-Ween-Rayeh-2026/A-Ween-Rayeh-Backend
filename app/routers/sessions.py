@@ -3,21 +3,20 @@ from http import HTTPStatus
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.core.config import settings
-from app.models import AdminSession
+from app.core.constants import SESSION_COOKIE, SESSION_LIFETIME
+from app.models import UserSession
 from app.routers.security import (
-    SESSION_COOKIE,
     AuthServiceDep,
     CurrentSession,
     SessionToken,
     require_trusted_origin,
 )
 from app.schemas.error import ErrorResponse
-from app.schemas.session import AdminSummary, SessionResponse, SignInRequest
-from app.services.auth_service import SESSION_LIFETIME
+from app.schemas.session import SessionResponse, SignInRequest, UserSummary
 
 router = APIRouter(
     prefix="/sessions",
-    tags=["admin sign-in"],
+    tags=["sign-in"],
     dependencies=[Depends(require_trusted_origin)],
     responses={403: {"model": ErrorResponse}},
 )
@@ -33,7 +32,7 @@ UNAUTHORIZED = {401: {"model": ErrorResponse}}
 async def sign_in(
     credentials: SignInRequest, request: Request, response: Response, auth: AuthServiceDep
 ) -> SessionResponse:
-    """Sign an admin in. The session is kept in an httpOnly cookie."""
+    """Sign a user in. The session is kept in an httpOnly cookie."""
     client_ip = request.client.host if request.client else "unknown"
     new_session = await auth.sign_in(credentials.email, credentials.password, client_ip)
     response.set_cookie(
@@ -49,7 +48,7 @@ async def sign_in(
 
 @router.get("/current", responses=UNAUTHORIZED)
 async def get_current_session(current: CurrentSession) -> SessionResponse:
-    """Return the signed-in admin, or 401."""
+    """Return the signed-in user, or 401."""
     return _present(current)
 
 
@@ -63,7 +62,8 @@ async def sign_out(token: SessionToken, response: Response, auth: AuthServiceDep
     )
 
 
-def _present(admin_session: AdminSession) -> SessionResponse:
+def _present(user_session: UserSession) -> SessionResponse:
+    user = user_session.user
     return SessionResponse(
-        admin=AdminSummary(email=admin_session.admin.email), expires_at=admin_session.expires_at
+        user=UserSummary(email=user.email, role=user.role), expires_at=user_session.expires_at
     )

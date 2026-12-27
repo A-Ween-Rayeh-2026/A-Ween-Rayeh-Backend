@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.models import UserRole
+
 
 class SignInRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
@@ -9,10 +11,11 @@ class SignInRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
-class AdminSummary(BaseModel):
+class UserSummary(BaseModel):
     email: str
+    role: UserRole
 
 
 class SessionResponse(BaseModel):
-    admin: AdminSummary
+    user: UserSummary
     expires_at: datetime

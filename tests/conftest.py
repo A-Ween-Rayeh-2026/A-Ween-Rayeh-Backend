@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from app.core.config import settings
 from app.core.database import get_session
 from app.main import app
-from tests.factories import ADMIN_PASSWORD, build_admin
+from tests.factories import PASSWORD, build_user
 
 ALEMBIC_INI = Path(__file__).parent.parent / "alembic.ini"
 
@@ -78,10 +78,10 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
 @pytest.fixture
 async def admin_client(client: AsyncClient, session: AsyncSession) -> AsyncClient:
     """The same client, signed in as an admin. Its cookie is sent with every later request."""
-    session.add(build_admin())
+    session.add(build_user())
     await session.commit()
     response = await client.post(
-        "/sessions", json={"email": "admin@example.com", "password": ADMIN_PASSWORD}
+        "/sessions", json={"email": "admin@example.com", "password": PASSWORD}
     )
     assert response.status_code == 201
     return client
