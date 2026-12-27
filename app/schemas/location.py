@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import TYPE_CHECKING, Annotated, Self
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
@@ -71,9 +71,19 @@ class RoadResponse(LocationResponse):
 CitySlugs = Annotated[list[Slug], Field(min_length=1, max_length=10)]
 
 
-def _reject_same_ends(start_city: str | None, end_city: str | None) -> None:
-    if start_city is not None and start_city == end_city:
-        raise PydanticCustomError("same_road_ends", "A road must end in a different city")
+class DifferentRoadEnds:
+    """Mixin for road bodies: a road must end in a different city than the one it starts in."""
+
+    # Declared for type checkers only, so the fields keep the order of the class using the mixin.
+    if TYPE_CHECKING:
+        start_city: str | None
+        end_city: str | None
+
+    @model_validator(mode="after")
+    def require_different_ends(self) -> Self:
+        if self.start_city is not None and self.start_city == self.end_city:
+            raise PydanticCustomError("same_road_ends", "A road must end in a different city")
+        return self
 
 
 class CheckpointCreate(InputModel):
@@ -97,7 +107,7 @@ class CheckpointChange(ChangeModel):
     is_active: bool | None = None
 
 
-class RoadCreate(InputModel):
+class RoadCreate(InputModel, DifferentRoadEnds):
     """A road's cities are its two ends, which name its directions."""
 
     slug: Slug
@@ -109,13 +119,8 @@ class RoadCreate(InputModel):
     end_city: Slug
     is_active: bool = True
 
-    @model_validator(mode="after")
-    def require_different_ends(self) -> Self:
-        _reject_same_ends(self.start_city, self.end_city)
-        return self
 
-
-class RoadChange(ChangeModel):
+class RoadChange(ChangeModel, DifferentRoadEnds):
     name_ar: Name | None = None
     name_en: Name | None = None
     latitude: Latitude | None = None
@@ -123,8 +128,3 @@ class RoadChange(ChangeModel):
     start_city: Slug | None = None
     end_city: Slug | None = None
     is_active: bool | None = None
-
-    @model_validator(mode="after")
-    def require_different_ends(self) -> Self:
-        _reject_same_ends(self.start_city, self.end_city)
-        return self

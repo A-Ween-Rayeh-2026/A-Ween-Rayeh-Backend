@@ -76,13 +76,13 @@ class LocationService:
             slug=data.slug,
             **data.model_dump(include=PLAIN_FIELDS),
         )
-        _set_road_ends(road, ends)
+        self._set_road_ends(road, ends)
         await self._locations.add(road)
         return road
 
     async def change_checkpoint(self, slug: str, change: CheckpointChange) -> Location:
         checkpoint = await self.get(LocationType.CHECKPOINT, slug, include_inactive=True)
-        _copy_plain_fields(checkpoint, change)
+        self._copy_plain_fields(checkpoint, change)
         if change.cities is not None:
             checkpoint.cities = await self._find_cities(change.cities)
         await self._locations.save()
@@ -90,14 +90,14 @@ class LocationService:
 
     async def change_road(self, slug: str, change: RoadChange) -> Location:
         road = await self.get(LocationType.ROAD, slug, include_inactive=True)
-        _copy_plain_fields(road, change)
+        self._copy_plain_fields(road, change)
         if change.start_city is not None or change.end_city is not None:
             # The database guarantees that a road has both ends.
             start_slug, end_slug = [city.slug for city in (road.start_city, road.end_city) if city]
             ends = await self._find_cities(
                 [change.start_city or start_slug, change.end_city or end_slug]
             )
-            _set_road_ends(road, ends)
+            self._set_road_ends(road, ends)
         await self._locations.save()
         return road
 
@@ -118,19 +118,19 @@ class LocationService:
             raise InvalidInputError(f"No city with slug {', '.join(map(repr, missing))}")
         return [found[slug] for slug in unique_slugs]
 
+    @staticmethod
+    def _copy_plain_fields(location: Location, change: CheckpointChange | RoadChange) -> None:
+        for field, value in change.changes().items():
+            if field in PLAIN_FIELDS:
+                setattr(location, field, value)
 
-def _copy_plain_fields(location: Location, change: CheckpointChange | RoadChange) -> None:
-    for field, value in change.changes().items():
-        if field in PLAIN_FIELDS:
-            setattr(location, field, value)
-
-
-def _set_road_ends(road: Location, ends: list[City]) -> None:
-    """Set both ends, which are also the road's cities. Equal ends arrive here as one city."""
-    if len(ends) != 2:
-        raise InvalidInputError("A road must end in a different city")
-    road.start_city, road.end_city = ends
-    road.cities = ends
+    @staticmethod
+    def _set_road_ends(road: Location, ends: list[City]) -> None:
+        """Set both ends, which are also the road's cities. Equal ends arrive here as one city."""
+        if len(ends) != 2:
+            raise InvalidInputError("A road must end in a different city")
+        road.start_city, road.end_city = ends
+        road.cities = ends
 
 
 def _build_area(query: LocationQuery) -> SearchArea | None:
