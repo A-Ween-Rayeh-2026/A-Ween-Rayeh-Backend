@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -16,6 +17,8 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000"]
     # True in production, which runs over HTTPS. Browsers then send the cookie only over HTTPS.
     session_cookie_secure: bool = False
+    # Signs the sign-in tokens. Changing it signs every user out. HS256 needs at least 32 bytes.
+    jwt_secret: str = Field(min_length=32)
 
     @property
     def database_url(self) -> URL:

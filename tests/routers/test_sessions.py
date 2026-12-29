@@ -1,14 +1,16 @@
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.constants import SESSION_COOKIE
-from app.models import User, UserSession
-from app.routers.security import sign_in_limits
+from app.core.config import settings
+from app.core.constants import SESSION_COOKIE, SESSION_LIFETIME
+from app.core.security import AccessTokens
+from app.models import User
+from app.routers.security import access_tokens, sign_in_limits
 from tests.factories import PASSWORD, build_user
 
 CURRENT = "/sessions/current"
@@ -54,16 +56,14 @@ async def test_cookie_opens_the_current_session(client: AsyncClient, admin: User
     assert response.json()["user"]["email"] == "admin@example.com"
 
 
-async def test_only_a_hash_of_the_token_is_stored(
-    client: AsyncClient, admin: User, session: AsyncSession
-) -> None:
+async def test_the_cookie_holds_a_signed_jwt_for_the_user(client: AsyncClient, admin: User) -> None:
     token = (await sign_in(client)).cookies[SESSION_COOKIE]
 
-    stored = await session.scalar(select(UserSession.token_hash))
+    claims = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
 
-    assert stored is not None
-    assert token not in stored
-    assert len(stored) == 64
+    assert claims["sub"] == str(admin.id)
+    assert claims["role"] == "admin"
+    assert claims["exp"] - claims["iat"] == SESSION_LIFETIME.total_seconds()
 
 
 @pytest.mark.parametrize(
@@ -118,47 +118,51 @@ async def test_requests_without_a_valid_cookie_are_401(client: AsyncClient, admi
     assert response.json()["error"]["code"] == "unauthorized"
 
 
-@pytest.mark.parametrize(
-    "change",
-    [
-        {"expires_at": UserSession.created_at},
-        {"last_used_at": UserSession.last_used_at - timedelta(hours=2)},
-    ],
-    ids=["past its lifetime", "idle too long"],
-)
-async def test_old_session_is_rejected(
-    client: AsyncClient, admin: User, session: AsyncSession, change: dict
-) -> None:
-    await sign_in(client)
-    await session.execute(update(UserSession).values(**change))
+async def test_an_expired_token_is_rejected(client: AsyncClient, admin: User) -> None:
+    signed_long_ago = datetime.now(UTC) - SESSION_LIFETIME - timedelta(minutes=1)
+    client.cookies.set(SESSION_COOKIE, access_tokens.issue(admin, signed_long_ago).token)
 
     assert (await client.get(CURRENT)).status_code == 401
 
 
-async def test_disabling_an_admin_ends_their_session_at_once(
+async def test_a_token_signed_with_another_secret_is_rejected(
+    client: AsyncClient, admin: User
+) -> None:
+    forged = AccessTokens("another secret of at least 32 bytes", SESSION_LIFETIME)
+    client.cookies.set(SESSION_COOKIE, forged.issue(admin, datetime.now(UTC)).token)
+
+    assert (await client.get(CURRENT)).status_code == 401
+
+
+async def test_a_token_of_a_deleted_user_is_rejected(
+    client: AsyncClient, admin: User, session: AsyncSession
+) -> None:
+    await sign_in(client)
+    await session.delete(admin)
+    await session.commit()
+
+    assert (await client.get(CURRENT)).status_code == 401
+
+
+async def test_disabling_an_admin_refuses_their_token_at_once(
     client: AsyncClient, admin: User, session: AsyncSession
 ) -> None:
     await sign_in(client)
     admin.is_active = False
     await session.commit()
 
-    first = await client.get(CURRENT)
-    second = await client.get(CURRENT)
+    response = await client.get(CURRENT)
 
-    assert (first.status_code, first.json()["error"]["code"]) == (403, "account_disabled")
-    assert second.status_code == 401
+    assert (response.status_code, response.json()["error"]["code"]) == (403, "account_disabled")
 
 
-async def test_sign_out_ends_the_session_and_clears_the_cookie(
-    client: AsyncClient, admin: User
-) -> None:
-    token = (await sign_in(client)).cookies[SESSION_COOKIE]
+async def test_sign_out_clears_the_cookie(client: AsyncClient, admin: User) -> None:
+    await sign_in(client)
 
     response = await client.delete(CURRENT)
 
     assert response.status_code == 204
     assert f'{SESSION_COOKIE}=""' in response.headers["set-cookie"]
-    client.cookies.set(SESSION_COOKIE, token)
     assert (await client.get(CURRENT)).status_code == 401
     assert (await client.delete(CURRENT)).status_code == 204
 
