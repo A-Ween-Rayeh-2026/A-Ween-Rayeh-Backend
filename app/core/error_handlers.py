@@ -23,9 +23,8 @@ class ErrorHandlers:
         app.add_exception_handler(Exception, self._handle_unexpected_error)
 
     async def _handle_app_error(self, request: Request, error: AppError) -> JSONResponse:
-        return self._build_response(
-            error.status, ErrorDetail(code=error.code, message=error.message)
-        )
+        detail = ErrorDetail(code=error.code, message=error.message)
+        return self._build_response(error.status, detail, error.headers)
 
     async def _handle_http_exception(self, request: Request, error: HTTPException) -> JSONResponse:
         """Cover errors raised by the framework, such as an unknown URL or a wrong method."""

@@ -17,6 +17,68 @@
       ]
     },
     {
+      "name": "Admin sign-in",
+      "item": [
+        {
+          "name": "Sign in",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/sessions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sessions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Current session",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/sessions/current",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sessions",
+                "current"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/sessions/current",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sessions",
+                "current"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Cities",
       "item": [
         {
