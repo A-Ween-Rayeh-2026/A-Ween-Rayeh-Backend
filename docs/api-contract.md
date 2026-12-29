@@ -87,7 +87,13 @@ the whole map in one request.
 - `distance_meters` is the distance, in whole meters, from the position sent in `lat` and `lng` to this checkpoint. It is
   `null` when the request has no position.
 
-Until the status feature is built, every condition is `unknown`, with `null` for the other two values.
+How the current status of each direction is decided:
+
+- Updates older than 2 hours, and rejected ones, are ignored.
+- A recent update from an admin replaces everything seen before it.
+- Otherwise newer updates count more, verified ones count twice, and updates that agree add up. The
+  condition with the highest score wins.
+- An update that names no direction counts for both.
 
 ## Road
 

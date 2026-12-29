@@ -1,4 +1,4 @@
-"""Fixed values of sign-in and sessions, kept in one place."""
+"""Fixed values used across the app, kept in one place."""
 
 from datetime import timedelta
 
@@ -14,3 +14,7 @@ MAX_FAILURES_PER_IP = 30
 
 # Methods that never change data, so they need no Origin check.
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+# Current status: older updates are ignored, and a verified update counts this many times.
+STATUS_MAX_AGE = timedelta(hours=2)
+VERIFIED_WEIGHT = 2.0

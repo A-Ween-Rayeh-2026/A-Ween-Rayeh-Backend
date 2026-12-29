@@ -1,8 +1,20 @@
 """Builders for valid, unsaved models. Tests override only the fields they care about."""
 
+from datetime import UTC, datetime
 from typing import Any
 
-from app.models import City, Location, LocationType, User, UserRole
+from app.models import (
+    City,
+    Direction,
+    Location,
+    LocationType,
+    ObservedCondition,
+    ReviewStatus,
+    StatusSource,
+    StatusUpdate,
+    User,
+    UserRole,
+)
 from app.routers.security import password_hasher
 
 
@@ -39,3 +51,18 @@ PASSWORD = "correct horse battery"
 def build_user(email: str = "admin@example.com", **overrides: Any) -> User:
     fields = {"password_hash": password_hasher.hash(PASSWORD), "role": UserRole.ADMIN}
     return User(email=email, **(fields | overrides))
+
+
+NOW = datetime(2026, 12, 16, 8, 0, tzinfo=UTC)
+
+
+def build_status_update(
+    condition: ObservedCondition = ObservedCondition.OPEN, **overrides: Any
+) -> StatusUpdate:
+    fields = {
+        "source": StatusSource.REPORT,
+        "direction": Direction.BOTH,
+        "review_status": ReviewStatus.UNVERIFIED,
+        "observed_at": NOW,
+    }
+    return StatusUpdate(condition=condition, **(fields | overrides))

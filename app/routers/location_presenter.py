@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app.models import City, Location
+from app.models import City, Direction, Location
 from app.schemas.city import CitySummary
 from app.schemas.location import (
     CheckpointResponse,
@@ -11,31 +11,42 @@ from app.schemas.location import (
     RoadDirectionStatus,
     RoadResponse,
 )
+from app.services.current_status import CurrentStatus
+from app.services.status_service import LocationStatuses
 
 
 class LocationPresenter:
-    # No status updates are collected yet, so every direction is unknown.
-    UNKNOWN_STATUS = DirectionStatus(
-        condition=Condition.UNKNOWN, is_verified=None, observed_at=None
-    )
-
     def checkpoint(
-        self, checkpoint: Location, distance_meters: float | None = None
+        self,
+        checkpoint: Location,
+        statuses: LocationStatuses,
+        distance_meters: float | None = None,
     ) -> CheckpointResponse:
         return CheckpointResponse(
             **self._common_fields(checkpoint, distance_meters),
-            entering=self.UNKNOWN_STATUS,
-            leaving=self.UNKNOWN_STATUS,
+            entering=self._status(statuses[Direction.ENTERING]),
+            leaving=self._status(statuses[Direction.LEAVING]),
         )
 
-    def road(self, road: Location, distance_meters: float | None = None) -> RoadResponse:
+    def road(
+        self, road: Location, statuses: LocationStatuses, distance_meters: float | None = None
+    ) -> RoadResponse:
         # The database guarantees that a road has both ends.
-        ends = [city for city in (road.start_city, road.end_city) if city is not None]
+        ends = [
+            (city, direction)
+            for city, direction in (
+                (road.start_city, Direction.TO_START),
+                (road.end_city, Direction.TO_END),
+            )
+            if city is not None
+        ]
         return RoadResponse(
             **self._common_fields(road, distance_meters),
             directions=[
-                RoadDirectionStatus(towards=self._city(city), **self.UNKNOWN_STATUS.model_dump())
-                for city in ends
+                RoadDirectionStatus(
+                    towards=self._city(city), **self._status(statuses[direction]).model_dump()
+                )
+                for city, direction in ends
             ],
         )
 
@@ -52,6 +63,12 @@ class LocationPresenter:
             "is_active": location.is_active,
             "distance_meters": None if distance_meters is None else round(distance_meters),
         }
+
+    def _status(self, status: CurrentStatus) -> DirectionStatus:
+        condition = Condition.UNKNOWN if status.condition is None else Condition(status.condition)
+        return DirectionStatus(
+            condition=condition, is_verified=status.is_verified, observed_at=status.observed_at
+        )
 
     def _city(self, city: City) -> CitySummary:
         return CitySummary.model_validate(city)
