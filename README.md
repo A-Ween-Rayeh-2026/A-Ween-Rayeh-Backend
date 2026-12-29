@@ -6,7 +6,9 @@ FastAPI and PostgreSQL API for road and checkpoint conditions in Palestine.
 
 For using the API without changing it. Requires only Docker Desktop.
 
-Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD` in it. Then run:
+Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD` and `JWT_SECRET` in it. The secret
+signs the admin sign-in tokens and needs at least 32 characters; make one with
+`python -c "import secrets; print(secrets.token_hex(32))"`. Then run:
 
 ```bash
 docker compose up -d --build --wait
@@ -81,7 +83,8 @@ docker compose exec api python -m app.create_admin admin@example.com
 ```
 
 When developing without the Docker API, run `python -m app.create_admin admin@example.com` instead.
-In production, set `SESSION_COOKIE_SECURE=true` so the sign-in cookie is only sent over HTTPS.
+Signing in returns a JWT in an httpOnly cookie, valid for 8 hours. In production, set
+`SESSION_COOKIE_SECURE=true` so the cookie is only sent over HTTPS.
 
 ## Postman
 

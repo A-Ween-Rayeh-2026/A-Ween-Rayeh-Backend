@@ -5,7 +5,7 @@ from app.models.city import City
 from app.models.enums import Direction, ObservedCondition, ReviewStatus, StatusSource, UserRole
 from app.models.location import Location, LocationType
 from app.models.status_update import StatusUpdate
-from app.models.user import User, UserSession
+from app.models.user import User
 
 __all__ = [
     "Base",
@@ -19,5 +19,4 @@ __all__ = [
     "StatusUpdate",
     "User",
     "UserRole",
-    "UserSession",
 ]

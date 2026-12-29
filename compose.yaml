@@ -25,6 +25,7 @@ services:
       POSTGRES_PORT: 5432
       CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

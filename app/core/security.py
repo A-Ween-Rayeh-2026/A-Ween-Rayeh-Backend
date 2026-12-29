@@ -1,8 +1,20 @@
-import hashlib
-import secrets
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 import argon2
+import jwt
 from argon2.exceptions import InvalidHashError, VerificationError
+
+from app.models import User
+
+
+@dataclass(frozen=True)
+class SignedToken:
+    """A sign-in token and what it says: whose it is and when it stops working."""
+
+    token: str
+    user_id: int
+    expires_at: datetime
 
 
 class PasswordHasher:
@@ -27,15 +39,39 @@ class PasswordHasher:
         self.verify(self._dummy_hash, password)
 
 
-class SessionTokens:
-    """Makes the random tokens sent in the session cookie, and the hashes stored in their place."""
+class AccessTokens:
+    """Signs the JWT sent in the sign-in cookie, and reads it back.
 
-    TOKEN_BYTES = 32
+    The token is signed, not encrypted: anyone holding it can read the user id and role, but nobody
+    can change them or make a new token without the secret.
+    """
 
-    def new(self) -> str:
-        return secrets.token_urlsafe(self.TOKEN_BYTES)
+    ALGORITHM = "HS256"
 
-    def hash(self, token: str) -> str:
-        # The token is long and random, so a fast hash is enough. It hides tokens if the database
-        # leaks.
-        return hashlib.sha256(token.encode()).hexdigest()
+    def __init__(self, secret: str, lifetime: timedelta) -> None:
+        self._secret = secret
+        self._lifetime = lifetime
+
+    def issue(self, user: User, now: datetime) -> SignedToken:
+        # JWT times are whole seconds, so the expiry given here matches the one read back later.
+        now = now.replace(microsecond=0)
+        expires_at = now + self._lifetime
+        claims = {"sub": str(user.id), "role": user.role, "iat": now, "exp": expires_at}
+        token = jwt.encode(claims, self._secret, algorithm=self.ALGORITHM)
+        return SignedToken(token=token, user_id=user.id, expires_at=expires_at)
+
+    def read(self, token: str) -> SignedToken | None:
+        """The token's content, or None if it is broken, signed with another secret or expired."""
+        try:
+            claims = jwt.decode(
+                token,
+                self._secret,
+                algorithms=[self.ALGORITHM],
+                options={"require": ["sub", "iat", "exp"]},
+            )
+            user_id = int(claims["sub"])
+        except (jwt.InvalidTokenError, ValueError):
+            return None
+        return SignedToken(
+            token=token, user_id=user_id, expires_at=datetime.fromtimestamp(claims["exp"], UTC)
+        )

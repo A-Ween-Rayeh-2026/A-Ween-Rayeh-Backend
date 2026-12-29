@@ -1,7 +1,7 @@
 """add status updates
 
 Revision ID: 409a53d46dfd
-Revises: cd4dd0c0c33c
+Revises: bda4316bbddf
 Create Date: 2026-12-27 23:56:31.028350
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "409a53d46dfd"
-down_revision: str | Sequence[str] | None = "cd4dd0c0c33c"
+down_revision: str | Sequence[str] | None = "bda4316bbddf"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
