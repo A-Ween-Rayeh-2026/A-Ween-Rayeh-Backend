@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 
-from app.core.constants import MIN_PASSWORD_LENGTH, SESSION_IDLE_TIMEOUT, SESSION_LIFETIME
+from app.core.constants import MIN_PASSWORD_LENGTH
 from app.core.errors import (
     AccountDisabledError,
     ConflictError,
@@ -13,9 +13,9 @@ from app.core.errors import (
     UnauthorizedError,
 )
 from app.core.rate_limit import FailureLimiter
-from app.core.security import PasswordHasher, SessionTokens
-from app.models import User, UserRole, UserSession
-from app.repositories.user_repository import UserRepository, UserSessionRepository
+from app.core.security import AccessTokens, PasswordHasher, SignedToken
+from app.models import User, UserRole
+from app.repositories.user_repository import UserRepository
 
 
 @dataclass(frozen=True)
@@ -27,27 +27,33 @@ class SignInLimits:
 
 
 @dataclass(frozen=True)
+class SignedIn:
+    """The signed-in user and when their sign-in ends."""
+
+    user: User
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
 class SignIn:
-    """A new session. `token` goes into the cookie and is never stored."""
+    """A new sign-in. `token` is the JWT that goes into the cookie; the server keeps no copy."""
 
     token: str
-    session: UserSession
+    signed_in: SignedIn
 
 
 class AuthService:
-    """Signs users in and out, checks their sessions, and creates accounts."""
+    """Signs users in, checks their tokens, and creates accounts."""
 
     def __init__(
         self,
         users: UserRepository,
-        sessions: UserSessionRepository,
         limits: SignInLimits,
         passwords: PasswordHasher,
-        tokens: SessionTokens,
+        tokens: AccessTokens,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._users = users
-        self._sessions = sessions
         self._limits = limits
         self._passwords = passwords
         self._tokens = tokens
@@ -71,25 +77,19 @@ class AuthService:
         # Only after the password is proven, so it reveals nothing to someone guessing.
         if not user.is_active:
             raise AccountDisabledError("This account is disabled")
-        return await self._start_session(user)
+        signed = self._tokens.issue(user, self._clock())
+        return SignIn(token=signed.token, signed_in=SignedIn(user, signed.expires_at))
 
-    async def authenticate(self, token: str) -> UserSession:
-        """Return the valid session for this token and mark it as used."""
-        user_session = await self._sessions.get_by_token_hash(self._tokens.hash(token))
-        now = self._clock()
-        if user_session is None or not self._is_within_its_lifetime(user_session, now):
+    async def authenticate(self, token: str) -> SignedIn:
+        """Return who the token belongs to. The user is read again on every request, so a
+        disabled account is refused at once instead of when its token expires."""
+        signed = self._tokens.read(token)
+        user = await self._user_of(signed)
+        if user is None or signed is None:
             raise UnauthorizedError("Sign in to continue")
-        if not user_session.user.is_active:
-            await self._sessions.delete(user_session)
+        if not user.is_active:
             raise AccountDisabledError("This account is disabled")
-        user_session.last_used_at = now
-        await self._sessions.save()
-        return user_session
-
-    async def sign_out(self, token: str) -> None:
-        user_session = await self._sessions.get_by_token_hash(self._tokens.hash(token))
-        if user_session is not None:
-            await self._sessions.delete(user_session)
+        return SignedIn(user, signed.expires_at)
 
     async def create_user(self, email: str, password: str, role: UserRole) -> User:
         email = self._normalize_email(email)
@@ -101,6 +101,9 @@ class AuthService:
         await self._users.add(user)
         return user
 
+    async def _user_of(self, signed: SignedToken | None) -> User | None:
+        return None if signed is None else await self._users.get(signed.user_id)
+
     def _reject_if_limited(self, email: str, client_ip: str) -> None:
         wait = max(
             self._limits.per_email.seconds_until_allowed(email),
@@ -109,26 +112,6 @@ class AuthService:
         if wait:
             raise TooManyAttemptsError(wait)
 
-    async def _start_session(self, user: User) -> SignIn:
-        now = self._clock()
-        await self._sessions.delete_expired(user.id, now)
-        token = self._tokens.new()
-        user_session = UserSession(
-            user=user,
-            token_hash=self._tokens.hash(token),
-            created_at=now,
-            last_used_at=now,
-            expires_at=now + SESSION_LIFETIME,
-        )
-        await self._sessions.add(user_session)
-        return SignIn(token=token, session=user_session)
-
     @staticmethod
     def _normalize_email(email: str) -> str:
         return email.strip().lower()
-
-    @staticmethod
-    def _is_within_its_lifetime(user_session: UserSession, now: datetime) -> bool:
-        return (
-            now < user_session.expires_at and now < user_session.last_used_at + SESSION_IDLE_TIMEOUT
-        )

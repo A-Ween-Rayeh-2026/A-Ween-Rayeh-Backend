@@ -1,10 +1,10 @@
-"""Fixed values of sign-in and sessions, kept in one place."""
+"""Fixed values of sign-in, kept in one place."""
 
 from datetime import timedelta
 
+# The cookie that carries the sign-in token (a JWT), and how long a sign-in lasts.
 SESSION_COOKIE = "session"
 SESSION_LIFETIME = timedelta(hours=8)
-SESSION_IDLE_TIMEOUT = timedelta(hours=1)
 MIN_PASSWORD_LENGTH = 12
 
 SIGN_IN_WINDOW_SECONDS = 15 * 60

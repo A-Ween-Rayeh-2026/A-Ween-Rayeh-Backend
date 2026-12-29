@@ -1,7 +1,14 @@
-from app.core.security import PasswordHasher, SessionTokens
+from datetime import UTC, datetime, timedelta
+
+import jwt
+
+from app.core.security import AccessTokens, PasswordHasher
+from app.models import User, UserRole
 
 passwords = PasswordHasher()
-tokens = SessionTokens()
+SECRET = "a test secret that is at least 32 bytes long"
+tokens = AccessTokens(SECRET, timedelta(hours=8))
+ADMIN = User(id=7, email="admin@example.com", role=UserRole.ADMIN)
 
 
 def test_a_hashed_password_checks_out_but_is_not_stored_as_is() -> None:
@@ -18,10 +25,33 @@ def test_a_wrong_password_or_a_broken_hash_does_not_check_out() -> None:
     assert not passwords.verify("not a hash", "correct horse battery")
 
 
-def test_each_token_is_new_and_its_hash_is_stable() -> None:
-    first, second = tokens.new(), tokens.new()
+def test_a_token_reads_back_as_its_user_and_expiry() -> None:
+    now = datetime.now(UTC)
+    issued = tokens.issue(ADMIN, now)
 
-    assert first != second
-    assert tokens.hash(first) == tokens.hash(first)
-    assert len(tokens.hash(first)) == 64
-    assert first not in tokens.hash(first)
+    read = tokens.read(issued.token)
+
+    assert read is not None
+    assert read.user_id == 7
+    assert read.expires_at == issued.expires_at == now.replace(microsecond=0) + timedelta(hours=8)
+
+
+def test_an_expired_token_does_not_read() -> None:
+    old = tokens.issue(ADMIN, datetime.now(UTC) - timedelta(hours=9))
+
+    assert tokens.read(old.token) is None
+
+
+def test_a_changed_or_foreign_token_does_not_read() -> None:
+    token = tokens.issue(ADMIN, datetime.now(UTC)).token
+    foreign = AccessTokens("another secret that is at least 32 bytes", timedelta(hours=8))
+
+    assert tokens.read(token[:-2] + "xx") is None
+    assert tokens.read(foreign.issue(ADMIN, datetime.now(UTC)).token) is None
+    assert tokens.read("not a token") is None
+
+
+def test_an_unsigned_token_does_not_read() -> None:
+    claims = {"sub": "7", "iat": datetime.now(UTC), "exp": datetime.now(UTC) + timedelta(hours=1)}
+
+    assert tokens.read(jwt.encode(claims, key=None, algorithm="none")) is None

@@ -1,12 +1,15 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from app.core.errors import ForbiddenError
-from app.models import User, UserRole, UserSession
+from app.models import User, UserRole
 from app.routers.security import require_admin
+from app.services.auth_service import SignedIn
 
 
-def session_of(role: str) -> UserSession:
-    return UserSession(user=User(email="someone@example.com", role=role))
+def session_of(role: str) -> SignedIn:
+    return SignedIn(User(email="someone@example.com", role=role), datetime.now(UTC))
 
 
 def test_an_admin_passes_the_admin_check() -> None:
