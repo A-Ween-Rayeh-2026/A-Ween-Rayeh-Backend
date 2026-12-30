@@ -18,7 +18,7 @@ def get_city_service(session: SessionDep) -> CityService:
 
 
 def get_location_service(session: SessionDep) -> LocationService:
-    return LocationService(LocationRepository(session))
+    return LocationService(LocationRepository(session), CityRepository(session))
 
 
 CityServiceDep = Annotated[CityService, Depends(get_city_service)]

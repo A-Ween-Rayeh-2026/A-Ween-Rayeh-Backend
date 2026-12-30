@@ -44,6 +44,7 @@ async def test_checkpoint_has_the_agreed_shape(client: AsyncClient) -> None:
         "latitude": 32.12,
         "longitude": 35.25,
         "cities": [NABLUS, RAMALLAH],
+        "is_active": True,
         "distance_meters": None,
         "entering": UNKNOWN,
         "leaving": UNKNOWN,
