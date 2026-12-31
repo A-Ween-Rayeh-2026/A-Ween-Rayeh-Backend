@@ -84,12 +84,20 @@ class AuthService:
         """Return who the token belongs to. The user is read again on every request, so a
         disabled account is refused at once instead of when its token expires."""
         signed = self._tokens.read(token)
-        user = await self._user_of(signed)
+        user = await self._owner_of(signed)
         if user is None or signed is None:
             raise UnauthorizedError("Sign in to continue")
         if not user.is_active:
             raise AccountDisabledError("This account is disabled")
         return SignedIn(user, signed.expires_at)
+
+    async def sign_out(self, token: str) -> None:
+        """Make the token useless, and every other token of its user with it. A token that no
+        longer works is ignored, so signing out twice is harmless."""
+        signed = self._tokens.read(token)
+        user = await self._owner_of(signed)
+        if user is not None:
+            await self._users.end_sign_ins(user)
 
     async def create_user(self, email: str, password: str, role: UserRole) -> User:
         email = self._normalize_email(email)
@@ -101,8 +109,14 @@ class AuthService:
         await self._users.add(user)
         return user
 
-    async def _user_of(self, signed: SignedToken | None) -> User | None:
-        return None if signed is None else await self._users.get(signed.user_id)
+    async def _owner_of(self, signed: SignedToken | None) -> User | None:
+        """The user the token belongs to, or None if the token is invalid or was signed out."""
+        if signed is None:
+            return None
+        user = await self._users.get(signed.user_id)
+        if user is None or user.token_version != signed.version:
+            return None
+        return user
 
     def _reject_if_limited(self, email: str, client_ip: str) -> None:
         wait = max(

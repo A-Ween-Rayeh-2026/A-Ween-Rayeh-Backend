@@ -4,7 +4,12 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from app.core.config import settings
 from app.core.constants import SESSION_COOKIE, SESSION_LIFETIME
-from app.routers.security import AuthServiceDep, CurrentSession, require_trusted_origin
+from app.routers.security import (
+    AuthServiceDep,
+    CurrentSession,
+    SessionToken,
+    require_trusted_origin,
+)
 from app.schemas.error import ErrorResponse
 from app.schemas.session import SessionResponse, SignInRequest, UserSummary
 from app.services.auth_service import SignedIn
@@ -48,8 +53,13 @@ async def get_current_session(current: CurrentSession) -> SessionResponse:
 
 
 @router.delete("/current", status_code=HTTPStatus.NO_CONTENT)
-def sign_out(response: Response) -> None:
-    """Sign out by deleting the cookie. Succeeds even when signed out, so it is safe to repeat."""
+async def sign_out(token: SessionToken, response: Response, auth: AuthServiceDep) -> None:
+    """Sign out: the token stops working on the server, and the cookie is deleted.
+
+    Succeeds even when signed out, so it is safe to repeat.
+    """
+    if token:
+        await auth.sign_out(token)
     response.delete_cookie(
         SESSION_COOKIE, httponly=True, secure=settings.session_cookie_secure, samesite="lax"
     )

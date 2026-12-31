@@ -63,6 +63,7 @@ async def test_the_cookie_holds_a_signed_jwt_for_the_user(client: AsyncClient, a
 
     assert claims["sub"] == str(admin.id)
     assert claims["role"] == "admin"
+    assert claims["ver"] == 0
     assert claims["exp"] - claims["iat"] == SESSION_LIFETIME.total_seconds()
 
 
@@ -165,6 +166,37 @@ async def test_sign_out_clears_the_cookie(client: AsyncClient, admin: User) -> N
     assert f'{SESSION_COOKIE}=""' in response.headers["set-cookie"]
     assert (await client.get(CURRENT)).status_code == 401
     assert (await client.delete(CURRENT)).status_code == 204
+
+
+async def test_a_token_kept_after_sign_out_no_longer_works(
+    client: AsyncClient, admin: User
+) -> None:
+    token = (await sign_in(client)).cookies[SESSION_COOKIE]
+    await client.delete(CURRENT)
+
+    client.cookies.set(SESSION_COOKIE, token)
+
+    assert (await client.get(CURRENT)).status_code == 401
+
+
+async def test_sign_out_ends_the_other_sign_ins_of_the_user(
+    client: AsyncClient, admin: User
+) -> None:
+    other_device = (await sign_in(client)).cookies[SESSION_COOKIE]
+    await sign_in(client)
+    await client.delete(CURRENT)
+
+    client.cookies.set(SESSION_COOKIE, other_device)
+
+    assert (await client.get(CURRENT)).status_code == 401
+
+
+async def test_signing_in_again_after_sign_out_works(client: AsyncClient, admin: User) -> None:
+    await sign_in(client)
+    await client.delete(CURRENT)
+    await sign_in(client)
+
+    assert (await client.get(CURRENT)).status_code == 200
 
 
 async def test_sign_in_from_another_website_is_forbidden(client: AsyncClient, admin: User) -> None:
