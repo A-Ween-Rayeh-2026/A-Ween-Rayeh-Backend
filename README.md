@@ -83,7 +83,8 @@ docker compose exec api python -m app.create_admin admin@example.com
 ```
 
 When developing without the Docker API, run `python -m app.create_admin admin@example.com` instead.
-Signing in returns a JWT in an httpOnly cookie, valid for 8 hours. In production, set
+Signing in returns a JWT in an httpOnly cookie, valid for 8 hours. Signing out makes the token
+useless on the server, not only in the browser. In production, set
 `SESSION_COOKIE_SECURE=true` so the cookie is only sent over HTTPS.
 
 ## Postman
