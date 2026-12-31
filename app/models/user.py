@@ -28,4 +28,7 @@ class User(Base):
         )
     )
     is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
+    # Goes up by one at every sign-out. Each token carries the number it was issued with, so a
+    # token issued before the last sign-out no longer works.
+    token_version: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

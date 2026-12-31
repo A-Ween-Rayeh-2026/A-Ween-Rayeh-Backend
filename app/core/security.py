@@ -10,10 +10,11 @@ from app.models import User
 
 @dataclass(frozen=True)
 class SignedToken:
-    """A sign-in token and what it says: whose it is and when it stops working."""
+    """A sign-in token and what it says: whose it is, its version and when it stops working."""
 
     token: str
     user_id: int
+    version: int
     expires_at: datetime
 
 
@@ -56,9 +57,17 @@ class AccessTokens:
         # JWT times are whole seconds, so the expiry given here matches the one read back later.
         now = now.replace(microsecond=0)
         expires_at = now + self._lifetime
-        claims = {"sub": str(user.id), "role": user.role, "iat": now, "exp": expires_at}
+        claims = {
+            "sub": str(user.id),
+            "role": user.role,
+            "ver": user.token_version,
+            "iat": now,
+            "exp": expires_at,
+        }
         token = jwt.encode(claims, self._secret, algorithm=self.ALGORITHM)
-        return SignedToken(token=token, user_id=user.id, expires_at=expires_at)
+        return SignedToken(
+            token=token, user_id=user.id, version=user.token_version, expires_at=expires_at
+        )
 
     def read(self, token: str) -> SignedToken | None:
         """The token's content, or None if it is broken, signed with another secret or expired."""
@@ -67,11 +76,15 @@ class AccessTokens:
                 token,
                 self._secret,
                 algorithms=[self.ALGORITHM],
-                options={"require": ["sub", "iat", "exp"]},
+                options={"require": ["sub", "ver", "iat", "exp"]},
             )
             user_id = int(claims["sub"])
-        except (jwt.InvalidTokenError, ValueError):
+            version = int(claims["ver"])
+        except (jwt.InvalidTokenError, ValueError, TypeError):
             return None
         return SignedToken(
-            token=token, user_id=user_id, expires_at=datetime.fromtimestamp(claims["exp"], UTC)
+            token=token,
+            user_id=user_id,
+            version=version,
+            expires_at=datetime.fromtimestamp(claims["exp"], UTC),
         )
