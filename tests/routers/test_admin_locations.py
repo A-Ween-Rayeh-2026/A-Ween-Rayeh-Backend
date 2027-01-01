@@ -83,6 +83,31 @@ async def test_an_unknown_city_is_invalid_input(admin_client: AsyncClient) -> No
     assert "'gaza'" in response.json()["error"]["message"]
 
 
+@pytest.mark.parametrize(
+    ("changes", "field", "code"),
+    [
+        ({"is_active": "yes"}, "is_active", "bool_type"),
+        ({"is_active": 1}, "is_active", "bool_type"),
+        ({"cities": "nablus"}, "cities", "list_type"),
+        ({"longitude": "35.2"}, "longitude", "float_type"),
+    ],
+)
+async def test_a_checkpoint_with_wrong_types_is_rejected(
+    admin_client: AsyncClient, changes: dict[str, Any], field: str, code: str
+) -> None:
+    response = await admin_client.post("/checkpoints", json=HUWARA | changes)
+
+    assert response.status_code == 422
+    assert [(e["field"], e["code"]) for e in response.json()["error"]["fields"]] == [(field, code)]
+
+
+async def test_a_road_end_must_be_text(admin_client: AsyncClient) -> None:
+    response = await admin_client.post("/roads", json=ROAD | {"start_city": 5})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["fields"][0]["code"] == "string_type"
+
+
 async def test_a_checkpoint_needs_a_city(admin_client: AsyncClient) -> None:
     response = await admin_client.post("/checkpoints", json=HUWARA | {"cities": []})
 

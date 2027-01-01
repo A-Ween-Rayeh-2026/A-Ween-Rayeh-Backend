@@ -21,9 +21,13 @@ Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
 
 
 class InputModel(BaseModel):
-    """A request body. An unknown field is an error, so a misspelled field is never ignored."""
+    """A request body. An unknown field is an error, so a misspelled field is never ignored.
 
-    model_config = ConfigDict(extra="forbid")
+    Strict: each value must already have its JSON type, so "32.1" is not taken as a number and
+    "yes" or 1 is not taken as true. A whole number is still accepted where a decimal is expected.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True)
 
 
 class ChangeModel(InputModel):

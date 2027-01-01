@@ -98,6 +98,24 @@ async def test_disabled_account_is_named_only_with_the_right_password(
     assert "set-cookie" not in right.headers
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"email": 12345, "password": PASSWORD},
+        {"email": "admin@example.com", "password": ["a"]},
+        {"email": "admin@example.com", "password": PASSWORD, "remember": True},
+    ],
+    ids=["email as a number", "password as a list", "unknown field"],
+)
+async def test_sign_in_with_wrong_types_is_rejected(
+    client: AsyncClient, admin: User, body: dict[str, object]
+) -> None:
+    response = await client.post("/sessions", json=body)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
 async def test_too_many_wrong_passwords_block_the_account(client: AsyncClient, admin: User) -> None:
     for _ in range(5):
         await sign_in(client, password="wrong password")
