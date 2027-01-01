@@ -81,6 +81,9 @@ async def test_a_used_slug_is_a_conflict(admin_client: AsyncClient) -> None:
         ({"name_en": "   "}, "name_en", "string_too_short"),
         ({"latitude": 91}, "latitude", "less_than_equal"),
         ({"population": 1}, "population", "extra_forbidden"),
+        ({"latitude": "32.2"}, "latitude", "float_type"),
+        ({"latitude": True}, "latitude", "float_type"),
+        ({"name_en": 123}, "name_en", "string_type"),
     ],
 )
 async def test_invalid_city_is_rejected(
@@ -90,6 +93,13 @@ async def test_invalid_city_is_rejected(
 
     assert response.status_code == 422
     assert field_codes(response) == {field: code}
+
+
+async def test_a_whole_number_is_accepted_as_a_position(admin_client: AsyncClient) -> None:
+    response = await admin_client.post("/cities", json=JENIN | {"latitude": 32, "longitude": 35})
+
+    assert response.status_code == 201
+    assert (response.json()["latitude"], response.json()["longitude"]) == (32.0, 35.0)
 
 
 async def test_change_keeps_the_fields_not_sent(admin_client: AsyncClient) -> None:
@@ -102,7 +112,11 @@ async def test_change_keeps_the_fields_not_sent(admin_client: AsyncClient) -> No
 
 @pytest.mark.parametrize(
     ("change", "code"),
-    [({"name_ar": None}, "null_not_allowed"), ({"slug": "nablus-city"}, "extra_forbidden")],
+    [
+        ({"name_ar": None}, "null_not_allowed"),
+        ({"slug": "nablus-city"}, "extra_forbidden"),
+        ({"latitude": "32.2"}, "float_type"),
+    ],
 )
 async def test_change_rejects_null_and_the_slug(
     admin_client: AsyncClient, change: dict[str, Any], code: str
